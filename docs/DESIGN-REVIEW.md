@@ -1,103 +1,141 @@
 # WebinarScribe — Design Review of the Original PRD
 
 **Date:** 2026-12-04 · **Input:** [`PRD-original.md`](PRD-original.md) (treated as a design-approach recommendation, not hard requirements)
-**Method:** four parallel reviews — architecture/stack (Opus), feasibility/adversarial (Sonnet), and an external fact-check (Sonnet, run twice independently; both runs agreed) — plus a portfolio-conventions scan.
+**Method:** four parallel reviews — architecture/stack (Opus), feasibility/adversarial (Sonnet), and an external fact-check (Sonnet, run twice independently; both runs agreed) — plus a portfolio-conventions scan, KV-cache sizing from each model's `config.json`, and owner decisions recorded below.
+
+## Owner decisions (2026-12-04)
+
+1. **Core product = recording + transcript + screenshots, kept in sync by timestamp.** LLM study notes are **optional and deferred**; the owner can generate notes with any LLM from the core outputs.
+2. **No transcript slicing.** If local notes are ever built, they come from a single pass over the whole transcript (see the appendix).
+3. **Python pipeline, recorder swappable behind a session-folder contract.** The recorder choice (OBS or a C# app) is still open.
 
 ## Verdict
 
-**Adapt.** Keep the PRD's product idea and its local pipeline (ffmpeg → whisper.cpp Vulkan → llama-server, sequential on 8 GB VRAM). Change the stack, the notes token budget, the slide-trigger default, and add crash-recovery state.
+**Adapt.** Keep the PRD's product idea and its local transcription (ffmpeg → whisper.cpp Vulkan). Change the stack, the slide-trigger default, and how slides are placed. Add crash-recovery state, and add an LLM-ready `transcript.md` in place of mandatory notes.
 
 | PRD decision | Disposition | Why |
 |---|---|---|
-| C# / .NET 8 / WPF single app | **Reject** | .NET 8 went out of support 2026-11-10. WPF can't run on the Mac you develop on. The portfolio has zero C# and is Python 3.12 + uv everywhere. |
-| Local whisper.cpp + Vulkan + VAD | **Adopt** | Flags confirmed (`-otxt -osrt --prompt --vad -vm`). **But** there are no official Windows Vulkan binaries (v1.9.6), so add a `cmake -DGGML_VULKAN=1` build step. VAD model: `ggml-silero-v6.2.0.bin`. |
-| llama-server, OpenAI-compatible API | **Adopt** | Official `win-vulkan-x64` prebuilts exist. The pipeline starts and stops the server itself (`-np 1`), so VRAM sequencing is enforced, not hoped for. Pin a known-good build because of RDNA2 Vulkan regressions. |
-| ScreenRecorderLib capture | **Fallback only** | Maintained (v7.0.1), and the API names are confirmed (`TakeSnapshot`, `IsFragmentedMp4Enabled`, `RecorderApi.WindowsGraphicsCapture`). **But:** v7 has open fMP4 freeze/time-skew bugs (#374, #376); the package is a net48 C++/CLI x64-only asset, untested on .NET 10. |
-| fMP4 *or* MKV + remux | **MKV + remux primary** | Crash-safe in practice. fMP4 is the path with the open bugs. |
-| `bookmarks.json` array | **Adapt → `bookmarks.jsonl`** | Append-only and flushed per line, so a crash can't corrupt it. Names become `slide_0007_00-14-32.png` so two snaps in the same second don't overwrite each other. |
-| LLM preserves slide image links | **Reject** | Place slides with code: each slide goes into the section whose time range contains it. No LLM rewriting of paths. |
-| Map-reduce with 6k-token chunks in 8k context | **Reject** | Doesn't fit. 6k transcript + about 0.8k prompt + a 1–1.5k output budget is about 8.3k. A 4 h reduce input is 9–13k. |
-| Ctrl+Click global mouse hook | **Reject** | Opens new tabs in Chrome/Teams/Zoom. Windows silently drops a low-level hook that exceeds `LowLevelHooksTimeout`. |
+| C# / .NET 8 / WPF single app | **Reject** | .NET 8 went out of support on 2026-11-10. WPF can't run on the Mac you develop on. The portfolio has zero C# and is Python 3.12 + uv everywhere. |
+| Local whisper.cpp + Vulkan + VAD | **Adopt** | Flags confirmed (`-otxt -osrt -oj --prompt --vad -vm`). There are no official Windows Vulkan binaries (v1.9.6), so you build them with `-DGGML_VULKAN=1`. The VAD model is `ggml-silero-v6.2.0.bin`. |
+| ScreenRecorderLib capture | **Fallback only** | Maintained (v7.0.1), and the API names are confirmed. v7 has open fMP4 freeze and time-skew bugs (#374, #376). It is a net48 C++/CLI x64-only package, untested on .NET 10. |
+| fMP4 *or* MKV + remux | **MKV + remux primary** | Crash-safe in practice; fMP4 is the path with the open bugs. |
+| `bookmarks.json` array | **Adapt → `bookmarks.jsonl`** | Append-only and flushed per line, so it survives a crash. Names become `slide_0007_00-14-32.png` so two snaps in the same second don't collide. |
+| LLM keeps the slide links | **Reject** | Code places slides by timestamp. |
+| Mandatory LLM notes (Step C) | **Defer → optional phase** | Owner decision 1. Replaced in the MVP by a deterministic `transcript.md`. |
+| Map-reduce over 6k-token chunks | **Reject** | Owner decision 2. The PRD's numbers also don't fit 8k. |
+| Ctrl+Click global mouse hook | **Reject** | Opens new tabs in Chrome/Teams/Zoom. Windows silently drops a hook that exceeds `LowLevelHooksTimeout`. |
 | F9 hotkey | **Adapt** | Use a less common chord (for example Ctrl+Alt+S) and show an error when registration fails. |
-| Scene-change fallback (FR-5.2) | **Defer / likely reject** | youtube-notes `scripts/frames.py` records this approach as tried and dropped (2026-06-07) for poor output. |
+| Scene-change fallback (FR-5.2) | **Defer / likely reject** | youtube-notes `scripts/frames.py` records this approach as tried and dropped for poor output (2026-06-07). |
 | Per-app audio (FR-5.3) | **Adopt** | Comes free if OBS is the recorder. |
 
-## Recommended architecture
-
-**A Python processing pipeline (`scribe` CLI) plus a swappable recorder, joined by a pinned session-folder contract.**
+## Architecture
 
 ```
 recorder (OBS via obs-websocket  |  fallback: thin C# ScreenRecorderLib app)
         │ writes
         ▼
-session folder  ── session.json (stage status, pause intervals, clock anchor)
-                ├─ recording.mkv → recording.mp4
-                ├─ bookmarks.jsonl
-                └─ slides/slide_NNNN_HH-MM-SS.png
+session folder ── session.json      (schema version, stage status, pause intervals, clock anchor)
+               ├─ recording.mkv → recording.mp4
+               ├─ bookmarks.jsonl   (one line per snap: index, elapsed s, wall clock, file, note)
+               └─ slides/slide_NNNN_HH-MM-SS.png
         │ read by
         ▼
 scribe process <folder|mp4> [--from stage] [--force]
-   audio → transcribe (whisper-cli -oj) → align slides → notes (llama-server) → render notes.md
+   audio (ffmpeg → 16 kHz mono WAV)
+   → transcribe (whisper-cli → transcript.srt / .txt / .json)
+   → align (slides ↔ transcript segments by time)
+   → render (transcript.md: minute anchors + embedded slides)
+   [→ notes: optional, deferred]
 ```
 
-- **The session folder is the one hard-to-undo decision.** Pin it first; the recorder can be swapped behind it.
-- **The whole pipeline is buildable and testable on the Mac.** whisper.cpp uses Metal there and llama-server comes from Homebrew. Windows differs only in binary paths and the Vulkan backend.
-- **Portfolio-consistent:** Python 3.12, uv, hatchling, ruff, pyright, pytest, typer, httpx/respx, and the `scripts/` package layout, matching youtube-notes and trading-analysis. It ports youtube-notes' ffmpeg audio extraction, whisper segment parsing, and `embed_frames_in_markdown`.
+- **The session folder is the one hard-to-undo decision.** It carries a `schema_version`; the recorder can be swapped behind it.
+- **The pipeline is buildable and testable on the Mac.** whisper.cpp runs there with Metal (`brew install whisper-cpp`). Windows differs only in binary paths and the Vulkan backend.
+- **Portfolio-consistent:** Python 3.12, uv, hatchling, ruff, pyright, pytest, typer, and the `scripts/` package layout. It ports youtube-notes' ffmpeg extraction, whisper segment parsing, and frame embedding.
+
+### Core outputs per session
+
+| File | Producer | Purpose |
+|---|---|---|
+| `recording.mp4` | recorder | the video |
+| `slides/*.png` + `bookmarks.jsonl` | recorder | screenshots and their timestamps |
+| `transcript.srt` / `.txt` / `.json` | whisper-cli | the raw transcript (`.json` gives segment timing) |
+| **`transcript.md`** | `render` stage (code, no LLM) | **an LLM-ready combined view:** `## [HH:MM]` anchor per minute, transcript text, and each slide embedded at its timestamp. Drop the folder into any LLM to get notes. |
 
 ### Open decision: recorder
 
 | Option | For | Against |
 |---|---|---|
-| **OBS Studio + `obsws-python` (recommended)** | Mature window capture, per-app audio, AMD hardware H.264, pause, and MKV auto-remux. Runs on the Mac too, so the controller is testable end to end. Python only. | OBS is a new external dependency to install and configure (a scene/profile). It has to be verified (see spike 1). |
-| Thin C# recorder (ScreenRecorderLib v6.6.0, .NET 10, x64) | A self-contained single app. Native `TakeSnapshot`. | A second language. Runs and tests only on Windows. v7 fMP4 bugs, and .NET 10 compatibility is unproven. |
-
-## Notes pipeline — token budget that fits
-
-- **Chunk by real token count**, using llama-server `/tokenize`: about 3.5–4k transcript tokens per chunk (12–15 min), with one timestamp per minute instead of per SRT cue.
-- **Map:** structured notes per chunk, output capped at about 700 tokens (`max_tokens` set explicitly).
-- **Join** the chunk notes in order with code, not an LLM.
-- **Reduce:** only over short per-chunk key-point lists, to write the executive summary and key concepts. Make it hierarchical (groups of 3–4) for 4 h sessions.
-- **Slides:** short placeholders such as `[[SLIDE:7]]` if the model needs to see them, substituted after generation. Append any slide the model dropped, and generate the appendix gallery deterministically.
-- **Models to benchmark on the RX 6600 XT:** Qwen3-8B Q4_K_M (default candidate), Qwen3-4B-Instruct-2507 (if you need 16k context), Qwen3.5-9B Q4_K_M (8k only). These come from blog posts, not benchmarks, so measure before committing.
+| **OBS Studio + `obsws-python` (recommended)** | Mature window capture, per-app audio, AMD hardware H.264, pause, and MKV auto-remux. Runs on the Mac too. Python only. | A new external dependency to install and configure (a scene/profile). Verify it with spike 1. |
+| Thin C# recorder (ScreenRecorderLib v6.6.0, .NET 10, x64) | A self-contained single app with native `TakeSnapshot`. | A second language; runs and tests only on Windows. v7 fMP4 bugs, and .NET 10 compatibility is unproven. |
 
 ## Requirements to add
 
-1. **Session state and recovery:** `session.json` with per-stage status. Atomic writes (temp file + rename). Skip a stage only when its output is newer than its input. On start, finish any session not marked finalized.
+1. **Session state and recovery:**
+   - `session.json` with per-stage status.
+   - Atomic writes (temp file + rename).
+   - A stage is skipped only when its output is newer than its inputs.
+   - On start, finish any session not marked finalized.
 2. **Capture reliability:**
-   - Use the recorder's own clock, not a stopwatch, for slide timestamps, and record both elapsed and wall-clock time.
+   - Use the recorder's clock, not a stopwatch, for slide timestamps, and record both elapsed and wall-clock time.
    - At Stop, compare audio and video duration against `ffprobe`.
-   - Pin the audio device, show a live level meter, and alarm after 60 s of silence (the wrong output device gives you 3 h of nothing).
+   - Pin the audio device, show a live level meter, and alarm after 60 s of silence.
    - Warn when the captured window is minimized or closed.
    - Check free disk space before Start and during recording.
    - Set the bitrate explicitly.
 3. **Whisper invocation:**
-   - `-of <stem>` (otherwise you get `audio.wav.srt`), `-l <lang>` (no auto-detect on a music intro), `-mc 0`, and `-oj` JSON as the timing source.
+   - Pass `-of <stem>` (otherwise outputs are named `audio.wav.srt`), `-l <lang>`, and `-oj` JSON as the timing source.
    - Truncate the jargon prompt (it is capped at about 224 tokens).
-   - Make the VAD model required, not optional.
-   - Check the last SRT timestamp against the audio duration.
-4. **Operability:** a rolling log file, and child processes that die with the parent (a Windows Job Object). Never process while recording.
+   - The VAD model is required when it is configured. Without it, log a warning; the run continues.
+   - Check the last segment's end time against the audio duration.
+4. **Operability:**
+   - A rolling log file.
+   - Child processes terminated when the pipeline is cancelled (a Windows Job Object later).
+   - Never process while recording.
 5. **Fix the PRD's numbers:** a 4 h 16 kHz mono WAV is about 460 MB, not about 230 MB.
 
 ## MVP and milestones
 
-The **MVP is the processing pipeline, not the recorder:** an existing MP4 (+ optional bookmarks) in, `transcript.srt` + `notes.md` with placed slides out.
+1. **Session schema + fixtures**: `session.json` and `bookmarks.jsonl` models, atomic I/O, and slide naming. *(Mac)*
+2. **`scribe process`**: ffmpeg → whisper-cli → align → `transcript.md`, with idempotent and resumable stages. *(Mac)*
+3. **Recorder**: start/pause/stop, snapshot hotkey, crash recovery. OBS or C#, per the open decision.
+4. **Windows hardening**: the whisper Vulkan build, the silence alarm, the disk-space check, and Job Object child cleanup.
+5. *(Optional)* **Local LLM notes**: see the appendix.
 
-1. Pin the session-folder schema and the test fixtures (a short clip, pause events, bookmarks). *(Mac)*
-2. `scribe process`: ffmpeg → whisper-cli → slide alignment → transcript outputs. *(Mac, Metal)*
-3. LLM notes: map → deterministic join → small reduce → render. *(Mac)*
-4. Recorder: the OBS controller (start/pause/stop/snap/recover) or the C# fallback. *(Mac first if OBS, then Windows)*
-5. Windows hardening: the Vulkan builds, a hotkey via `RegisterHotKey` (ctypes), the silence alarm, and a one-time benchmark on the RX 6600 XT.
+## Spikes before committing (about an hour each, on the Windows PC)
 
-## Spikes before committing (each about an hour, on the Windows PC)
-
-1. **OBS clock:** record 60 s, pause 30 s, record 60 s. Does `GetRecordStatus.outputDuration` exclude the pause and match `ffprobe`? Does `SaveSourceScreenshot` produce a lossless PNG of the window source mid-recording?
+1. **OBS clock and screenshots:** record 60 s, pause 30 s, record 60 s. Does `GetRecordStatus.outputDuration` exclude the pause and match `ffprobe`? Does `SaveSourceScreenshot` produce a lossless PNG of the window source mid-recording?
 2. **whisper.cpp Vulkan on gfx1032:** build with `-DGGML_VULKAN=1`, transcribe 10 min with large-v3-turbo + VAD, and record the speed and the VRAM peak.
-3. **llama-server Vulkan:** test Qwen3-8B Q4_K_M at 8k and 16k context on the 6600 XT. Measure tokens/s and whether it fits (an RDNA2 Vulkan slowdown is reported in llama.cpp #30832).
+
+---
+
+## Appendix — optional local LLM notes (deferred)
+
+Kept so the phase can start without redoing the research.
+
+**Single pass, no slicing.** Speech is about 12k tokens per hour, so a 4 h session needs about 57k context with prompt and output; run at **64k**. KV cache at 64k (q8_0), computed from each model's `config.json`:
+
+| Model | Licence | KV @64k q8 | Weights (Q4) | Total, roughly | Fits 8 GB? |
+|---|---|---|---|---|---|
+| Qwen3.5-9B (8 full-attention + 24 linear layers) | Apache 2.0 | 1.1 GB | ~5.5 GB | ~7.3 GB | Yes, tight |
+| IBM Granite 4.0-H-Tiny (7B MoE, about 1B active; 4 attention + 36 Mamba layers) | Apache 2.0 | 0.3 GB | ~4.2 GB | ~5.2 GB | Yes, most headroom |
+| NVIDIA Nemotron Nano 9B v2 (4 attention + Mamba2) | NVIDIA Open Model | 0.6 GB | ~5.5 GB | ~6.8 GB | Yes |
+| Llama 3.2 3B | Llama | 4.0 GB | ~2.0 GB | ~6.7 GB | Barely; weakest |
+| Llama 3.1 8B / Phi-4-mini / Ministral 3 8B / Qwen3-8B | various | 4.6–5.0 GB | 2.5–5 GB | 7.5–10 GB | No |
+
+- **Model choice:** run a bake-off on one real 3 h transcript. Score each model on coverage, VRAM peak, speed, and a read of the notes.
+- **Settings:** `-c 65536 -ctk q8_0 -ctv q8_0 -fa on -np 1`. Not yet verified: quantized KV + flash attention on Vulkan.
+- **Over budget:** use `--no-kv-offload`; never chunk.
+- **Vulkan support:** Vulkan ops for these architectures are merged in llama.cpp (GATED_DELTA_NET #20334; SSM_SCAN #32162, #32916).
+- **Quality without slicing:**
+  - Two calls on the same cached prefix: an outline with time ranges, then the notes.
+  - `max_tokens` of about 8k.
+  - A deterministic coverage check that every 15-minute window is cited.
+  - Code places the slides.
 
 ## Sources
 
 - .NET support policy: https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core
 - ScreenRecorderLib releases and issues #374 / #376: https://github.com/sskodje/ScreenRecorderLib
 - whisper.cpp releases (no Vulkan Windows asset) and VAD: https://github.com/ggml-org/whisper.cpp
-- llama.cpp releases (win-vulkan-x64) and #30832: https://github.com/ggml-org/llama.cpp
-- LM Studio RDNA2 Vulkan regression: https://github.com/lmstudio-ai/lmstudio-bug-tracker/issues/1565
+- llama.cpp releases, #20334, #32162, #32916, #30832: https://github.com/ggml-org/llama.cpp
+- Model configs: huggingface.co/{Qwen/Qwen3.5-9B, ibm-granite/granite-4.0-h-tiny, nvidia/NVIDIA-Nemotron-Nano-9B-v2, unsloth/Llama-3.2-3B-Instruct}
