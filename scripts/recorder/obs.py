@@ -21,6 +21,7 @@ from websocket import WebSocketConnectionClosedException, WebSocketException
 
 from scripts.credentials import OBS_KEYRING_SERVICE, OBS_PASSWORD_ENV
 from scripts.recorder import RecorderError, RecordStatus
+from scripts.session import atomic_write_text
 from scripts.settings import Settings
 
 CONNECT_TIMEOUT_S = 5
@@ -36,10 +37,20 @@ _NOT_RECORDING = "OBS is not recording."
 
 
 STOP_TIMEOUT_S = 120  # how long to wait for OBS to finish writing the file after Stop
+PAUSE_CONFIRM_S = 2.0  # how long to wait for OBS to report paused after PauseRecord
 _POLL_S = 0.5
+# Kept in the output folder: the user's own OBS record directory, for restoring after a crash.
+_REMEMBERED_DIRECTORY = ".obs-record-dir"
 
-# obsws-python logs the password in clear at INFO when it connects; never let that through.
-logging.getLogger("obsws_python").setLevel(logging.WARNING)
+_CANNOT_PAUSE = (
+    "OBS did not pause; the recording is still running. OBS cannot pause when "
+    "Settings > Output > Recording Quality is 'Same as stream'. Pick another quality "
+    "(for example 'High Quality, Medium File Size')."
+)
+
+# obsws-python logs the password in clear at INFO when it connects, and dumps a traceback for
+# every failed request. This module turns each failure into a RecorderError, so keep it quiet.
+logging.getLogger("obsws_python").setLevel(logging.CRITICAL)
 
 
 class OBSRecorder:
@@ -57,11 +68,36 @@ class OBSRecorder:
         self._clock = clock
         self._saved_directory: str | None = None
 
+    def _directories(self, base: Path) -> tuple[str, str | None]:
+        """(OBS's current record directory, the user's own one).
+
+        Normally they are the same, and the user's is remembered in `base`. After a crash OBS
+        still points at a session folder inside `base`; then the remembered one is the user's.
+        """
+        resp = self._call("read the record directory", self._client.get_record_directory)
+        current = str(getattr(resp, "record_directory", "") or "")
+        memo = base / _REMEMBERED_DIRECTORY
+        if current and not _is_inside(Path(current), base):
+            with contextlib.suppress(OSError):  # remembering is a convenience, never fatal
+                atomic_write_text(memo, current + "\n")
+            return current, current
+        try:
+            return current, memo.read_text(encoding="utf-8").strip() or None
+        except OSError:
+            return current, None
+
+    def reset_record_directory(self, base: Path) -> None:
+        """Point OBS back at the user's own folder if a crash left it on a session folder."""
+        current, users = self._directories(base)
+        if users and users != current:
+            self._call(
+                "restore the record directory", lambda: self._client.set_record_directory(users)
+            )
+
     def start(self, directory: Path) -> None:
         if self.status().active:
             raise RecorderError("OBS is already recording; stop it in OBS first.")
-        saved = self._call("read the record directory", self._client.get_record_directory)
-        self._saved_directory = str(getattr(saved, "record_directory", "") or "") or None
+        _, self._saved_directory = self._directories(directory.resolve().parent)
         try:
             self._call(
                 "start recording",
@@ -85,6 +121,13 @@ class OBSRecorder:
                 _OUTPUT_NOT_RUNNING: _NOT_RECORDING,
             },
         )
+        # OBS answers PauseRecord with success even when its output cannot pause (seen live
+        # with Simple mode "Recording Quality: Same as stream"), so confirm it really did.
+        deadline = self._clock() + PAUSE_CONFIRM_S
+        while not self.status().paused:
+            if self._clock() > deadline:
+                raise RecorderError(_CANNOT_PAUSE)
+            self._sleep(_POLL_S)
 
     def resume(self) -> None:
         self._call(
@@ -217,6 +260,11 @@ def connect_obs(settings: Settings, password: str) -> OBSRecorder:
         recorder.close()
         raise
     return recorder
+
+
+def _is_inside(path: Path, base: Path) -> bool:
+    p, b = path.resolve(), base.resolve()
+    return p == b or b in p.parents
 
 
 def _is_closed_handshake(exc: Exception) -> bool:

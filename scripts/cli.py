@@ -170,6 +170,8 @@ def recover() -> None:
     if obs is not None:
         try:
             live = obs.status().active
+            if not live:  # a crash left OBS saving into a session folder: point it back
+                obs.reset_record_directory(output_base(settings))
         except RecorderError:
             live = False
         finally:

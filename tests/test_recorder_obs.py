@@ -31,6 +31,7 @@ class FakeClient:
         self.scene = SimpleNamespace(current_program_scene_name="Scene 1")
         self.version = SimpleNamespace(obs_web_socket_version="5.3.4")
         self.record_directory = "C:/Users/me/Videos"
+        self.can_pause = True
 
     def _do(self, name: str, *args: Any) -> None:
         self.calls.append((name, args))
@@ -51,6 +52,8 @@ class FakeClient:
 
     def pause_record(self) -> None:
         self._do("pause_record")
+        if self.can_pause:
+            self.record_status.output_paused = True
 
     def resume_record(self) -> None:
         self._do("resume_record")
@@ -100,16 +103,44 @@ def test_start_sets_resolved_directory_then_starts(client: FakeClient, tmp_path:
     assert client.calls[2][1] == (str((tmp_path / "s1").resolve()),)
 
 
+def test_start_remembers_users_directory(client: FakeClient, tmp_path: Path) -> None:
+    OBSRecorder(client).start(tmp_path / "s1")
+    assert (tmp_path / ".obs-record-dir").read_text().strip() == "C:/Users/me/Videos"
+
+
+def test_after_a_crash_the_users_directory_is_restored(client: FakeClient, tmp_path: Path) -> None:
+    # Seen live: a killed `scribe record` leaves OBS saving into the dead session folder.
+    (tmp_path / ".obs-record-dir").write_text("C:/Users/me/Videos\n")
+    client.record_directory = str(tmp_path / "old-session")
+    rec = OBSRecorder(client)
+    rec.start(tmp_path / "s2")
+    rec.close()
+    assert client.record_directory == "C:/Users/me/Videos"
+    assert (tmp_path / ".obs-record-dir").read_text().strip() == "C:/Users/me/Videos"
+
+
+def test_reset_record_directory_after_crash(client: FakeClient, tmp_path: Path) -> None:
+    (tmp_path / ".obs-record-dir").write_text("C:/Users/me/Videos\n")
+    client.record_directory = str(tmp_path / "old-session")
+    OBSRecorder(client).reset_record_directory(tmp_path)
+    assert client.record_directory == "C:/Users/me/Videos"
+
+
+def test_reset_record_directory_leaves_users_choice(client: FakeClient, tmp_path: Path) -> None:
+    OBSRecorder(client).reset_record_directory(tmp_path)
+    assert "set_record_directory" not in [c[0] for c in client.calls]
+
+
 def test_start_refuses_when_obs_already_recording(client: FakeClient, tmp_path: Path) -> None:
     client.record_status.output_active = True
     with pytest.raises(RecorderError, match="already recording"):
-        OBSRecorder(client).start(tmp_path)
+        OBSRecorder(client).start(tmp_path / "s")
     assert "set_record_directory" not in [c[0] for c in client.calls]
 
 
 def test_close_restores_users_record_directory(client: FakeClient, tmp_path: Path) -> None:
     rec = OBSRecorder(client)
-    rec.start(tmp_path)
+    rec.start(tmp_path / "s")
     assert client.record_directory != "C:/Users/me/Videos"
     rec.close()
     assert client.record_directory == "C:/Users/me/Videos"
@@ -118,27 +149,40 @@ def test_close_restores_users_record_directory(client: FakeClient, tmp_path: Pat
 def test_failed_start_restores_record_directory(client: FakeClient, tmp_path: Path) -> None:
     client.errors["start_record"] = request_error(600)
     with pytest.raises(RecorderError):
-        OBSRecorder(client).start(tmp_path)
+        OBSRecorder(client).start(tmp_path / "s")
     assert client.record_directory == "C:/Users/me/Videos"
 
 
 def test_start_when_already_recording(client: FakeClient, tmp_path: Path) -> None:
     client.errors["start_record"] = request_error(500)
     with pytest.raises(RecorderError, match="already recording; stop it in OBS first"):
-        OBSRecorder(client).start(tmp_path)
+        OBSRecorder(client).start(tmp_path / "s")
 
 
 def test_start_other_error_carries_code(client: FakeClient, tmp_path: Path) -> None:
     client.errors["set_record_directory"] = request_error(205)
     with pytest.raises(RecorderError, match="205"):
-        OBSRecorder(client).start(tmp_path)
+        OBSRecorder(client).start(tmp_path / "s")
 
 
 def test_pause_and_resume_map_directly(client: FakeClient) -> None:
     rec = OBSRecorder(client)
     rec.pause()
     rec.resume()
-    assert [c[0] for c in client.calls] == ["pause_record", "resume_record"]
+    names = [c[0] for c in client.calls]
+    assert names == ["pause_record", "get_record_status", "resume_record"]
+
+
+def test_pause_that_obs_silently_ignores_is_an_error(client: FakeClient) -> None:
+    # Seen live: Simple mode "Same as stream" answers PauseRecord with success but never pauses.
+    client.can_pause = False
+    t = [0.0]
+
+    def sleep(s: float) -> None:
+        t[0] += s
+
+    with pytest.raises(RecorderError, match="Same as stream"):
+        OBSRecorder(client, sleep=sleep, clock=lambda: t[0]).pause()
 
 
 def test_pause_already_paused(client: FakeClient) -> None:

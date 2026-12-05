@@ -49,6 +49,9 @@ class FakeOBS:
     def close(self) -> None:
         self.closed = True
 
+    def reset_record_directory(self, base: Path) -> None:
+        self.reset_base = base
+
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
