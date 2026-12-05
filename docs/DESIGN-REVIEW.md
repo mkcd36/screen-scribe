@@ -105,6 +105,13 @@ scribe process <folder|mp4> [--from stage] [--force]
 ## Spikes before committing (about an hour each, on the Windows PC)
 
 1. **OBS clock and screenshots:** record 60 s, pause 30 s, record 60 s. Does `GetRecordStatus.outputDuration` exclude the pause and match `ffprobe`? Does `SaveSourceScreenshot` produce a lossless PNG of the window source mid-recording?
+   - **Answered on macOS, OBS 33.0.1 (2026-12-04):**
+     - `outputDuration` **excludes paused time.** Two snaps 36 s apart by the wall clock, across a 20 s pause, were 16.0 s apart on OBS's clock, and the video was 33.7 s (ffprobe) for about 54 s of wall time. Slide times are therefore already positions in the video, with no correction needed.
+     - `pause_intervals` in `session.json` are wall-clock seconds from Start, kept for reference only. Never subtract them from slide times.
+     - `SaveSourceScreenshot` wrote full-resolution 1920×1080 PNGs mid-recording.
+     - **Pause needs a recording encoder of its own:** in Simple mode with Recording Quality "Same as stream", OBS answers PauseRecord with success but keeps recording. `scribe record` now checks the pause took effect.
+     - Desktop audio was captured, and whisper (`base.en`, Metal) transcribed a 27 s spoken clip almost word for word in about a second.
+     - Re-check the pause behaviour on Windows with the AMD encoder.
 2. **whisper.cpp Vulkan on gfx1032:** build with `-DGGML_VULKAN=1`, transcribe 10 min with large-v3-turbo + VAD, and record the speed and the VRAM peak.
 
 ---

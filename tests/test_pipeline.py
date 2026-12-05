@@ -162,3 +162,38 @@ def test_imported_mp4_is_processed_in_sibling_folder(tmp_path, tools):
     assert (root / "transcript.md").exists()
     assert video.exists()  # never moved or copied
     assert json.loads((root / "session.json").read_text())["finalized"] is True
+
+
+TOOL_NOISE = [
+    "whisper_init_from_file_with_params_no_state: loading model",
+    "ggml_metal_init: found device: Apple M2",
+    "  Stream #0:0(und): Audio: aac (LC), 48000 Hz, stereo",
+    "[00:00:00.000 --> 00:00:02.690]   Welcome to the training.",
+    "error: failed to open 'model.bin'",
+]
+
+
+def test_tool_output_is_filtered_to_transcript_lines_and_errors(session, monkeypatch):
+    # Seen live: whisper and ffmpeg print hundreds of diagnostic lines per run.
+    def noisy_audio(settings, video, wav, on_line=None):
+        assert on_line is not None
+        for line in TOOL_NOISE:
+            on_line(line)
+        wav.write_bytes(b"RIFF")
+
+    def noisy_transcribe(settings, wav, out_stem, *, language, prompt, on_line=None):
+        assert on_line is not None
+        for line in TOOL_NOISE:
+            on_line(line)
+        shutil.copy(FIXTURE, out_stem.parent / (out_stem.name + ".json"))
+        return []
+
+    monkeypatch.setattr(pipeline.media, "extract_audio", noisy_audio)
+    monkeypatch.setattr(pipeline.media, "transcribe", noisy_transcribe)
+    monkeypatch.setattr(pipeline.media, "probe_duration", lambda settings, path: 30.0)
+    seen: list[str] = []
+    pipeline.run(session, SETTINGS, log=seen.append)
+    assert not [s for s in seen if "ggml_metal" in s or "whisper_init" in s or "Stream #" in s]
+    # Both fake tools print the same lines, so each kept line appears once per tool.
+    assert seen.count("[00:00:00.000 --> 00:00:02.690]   Welcome to the training.") == 2
+    assert seen.count("error: failed to open 'model.bin'") == 2
