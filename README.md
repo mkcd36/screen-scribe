@@ -233,6 +233,7 @@ Expect `ok` on ffmpeg, ffprobe, whisper-cli and the whisper model, and `ok` (or 
 4. **Recording output** (Settings, then Output, Output Mode: Advanced, Recording tab):
    - **Recording Format: MKV.** It survives a crash, and the app remuxes it to MP4 on Stop with no re-encode. Hybrid MP4 (OBS 30.2+, beta, crash-recoverable; [release notes](https://github.com/obsproject/obs-studio/releases/tag/30.2.0)) also works because the app skips the remux for `.mp4` files, but MKV is the safe default.
    - **Video Encoder: AMD HW H.264 (AMF).** This is the RX 6600 XT's hardware encoder (the encoder name was not checked against an OBS source; unverified).
+   - **Pause needs a recording encoder of its own.** If OBS is in Simple mode with Recording Quality "Same as stream", OBS cannot pause; it silently ignores the request and `scribe record` reports "OBS did not pause" (seen on OBS 33). In Advanced mode, avoid "(Use stream encoder)" for the same reason (inferred, unverified).
    - **Rate control CBR, bitrate about 3000 to 4000 Kbps.** Slide content compresses well; this is a suggestion, not a measured figure (unverified).
    - Let the app control the folder: it sets OBS's recording directory to the session folder at the start of each recording.
 5. **Store the OBS password** (next section).
