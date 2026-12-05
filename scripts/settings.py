@@ -1,0 +1,59 @@
+"""Tool and model paths. Never hardcode these elsewhere (see CLAUDE.md conventions).
+
+Resolution order, later wins:
+1. Defaults below (bare binary names resolved on PATH).
+2. JSON file: $SCRIBE_SETTINGS, else the platform config dir
+   (%APPDATA%/WebinarScribe/settings.json on Windows,
+   ~/.config/webinar-scribe/settings.json elsewhere).
+3. Environment variables SCRIBE_<FIELD_NAME_UPPER>, e.g. SCRIBE_WHISPER_MODEL.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from dataclasses import dataclass, fields, replace
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Settings:
+    ffmpeg: str = "ffmpeg"
+    ffprobe: str = "ffprobe"
+    whisper_cli: str = "whisper-cli"
+    whisper_model: str = ""  # path to ggml-large-v3-turbo.bin (required to transcribe)
+    vad_model: str = ""  # path to ggml-silero-v6.2.0.bin (strongly recommended)
+    language: str = "en"
+    keep_wav: bool = False  # delete audio.wav after a successful transcription
+
+
+def default_settings_path() -> Path:
+    override = os.environ.get("SCRIBE_SETTINGS")
+    if override:
+        return Path(override)
+    if sys.platform == "win32":
+        base = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming"))
+        return base / "WebinarScribe" / "settings.json"
+    return Path.home() / ".config" / "webinar-scribe" / "settings.json"
+
+
+def _coerce(value: str, current: object) -> object:
+    if isinstance(current, bool):
+        return value.strip().lower() in {"1", "true", "yes", "on"}
+    return value
+
+
+def load_settings(path: Path | None = None) -> Settings:
+    settings = Settings()
+    path = path or default_settings_path()
+    known = {f.name for f in fields(Settings)}
+    if path.is_file():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        settings = replace(settings, **{k: v for k, v in data.items() if k in known})
+    env = {}
+    for name in known:
+        raw = os.environ.get(f"SCRIBE_{name.upper()}")
+        if raw is not None:
+            env[name] = _coerce(raw, getattr(settings, name))
+    return replace(settings, **env) if env else settings
