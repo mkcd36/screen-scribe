@@ -113,6 +113,9 @@ scribe process <folder|mp4> [--from stage] [--force]
      - Desktop audio was captured, and whisper (`base.en`, Metal) transcribed a 27 s spoken clip almost word for word in about a second.
      - Re-check the pause behaviour on Windows with the AMD encoder.
 2. **whisper.cpp Vulkan on gfx1032:** build with `-DGGML_VULKAN=1`, transcribe 10 min with large-v3-turbo + VAD, and record the speed and the VRAM peak.
+   - **Still open (first attempt 2026-12-04).** Configure stopped before any build: the Windows SDK had rolled back (`kernel32.lib` missing, LNK1181) while winget reported Build Tools installed. "About an hour" assumes a linker that can find `kernel32.lib`; the README's step 6a check now catches this first.
+   - Confirmed on the target PC: the RX 6600 XT is visible to Vulkan (driver 26.7.1); CMake 4.4.4, OBS 33.0.3, Vulkan SDK 1.4.363.0, Build Tools 17.14.45 (MSVC 14.44.35207). large-v3-turbo measured 1,624,555,275 bytes.
+   - Record the whisper.cpp commit the spike builds. That first attempt cloned master (`1978877`), not the v1.9.6 tag this review checked; the README now pins `--branch v1.9.6`.
 
 ---
 
