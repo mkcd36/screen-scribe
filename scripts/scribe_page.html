@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scribe</title>
+<style>
+:root{
+  --bg:#F3F4F6; --surface:#FFFFFF; --border:#E5E7EB; --border-strong:#D1D5DB;
+  --text:#111827; --text-2:#4B5563; --muted:#6B7280; --accent:#0F6CBD; --accent-h:#115EA3; --accent-soft:#EBF3FC;
+  --green:#107C10; --green-soft:#E7F4E4; --red:#C42B1C; --amber:#9D5D00; --amber-soft:#FFF4CE;
+  --shadow:0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
+  --font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0; min-height:100vh; background:var(--bg); color:var(--text); font:14px/1.45 var(--font)}
+main{max-width:640px; margin:32px auto; padding:0 16px 40px}
+.card{background:var(--surface); border:1px solid var(--border); border-radius:10px; box-shadow:var(--shadow); padding:20px}
+.brand{display:flex; align-items:center; gap:14px; margin-bottom:16px}
+.logo{width:56px; height:56px; flex:none; filter:drop-shadow(0 8px 14px rgba(15,108,189,.32))}
+h1{font-size:22px; letter-spacing:-.03em; margin:0}
+.sub{color:var(--muted); margin:2px 0 0}
+ol{margin:0 0 16px; padding-left:18px; color:var(--text-2)}
+ol li{margin:4px 0}
+label{display:block; font-size:12px; color:var(--muted); margin:12px 0 4px}
+input, select{width:100%; height:36px; border:1px solid var(--border-strong); border-radius:6px; padding:0 10px; font:inherit; background:#fff}
+.row{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
+button{border:1px solid var(--border-strong); background:#fff; border-radius:6px; height:34px; padding:0 12px; font:inherit; cursor:pointer}
+button:hover:not(:disabled){background:#F9FAFB}
+button.primary{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600}
+button.primary:hover:not(:disabled){background:var(--accent-h)}
+button.stop{background:var(--red); border-color:var(--red); color:#fff; font-weight:600}
+button:disabled{opacity:.45; cursor:not-allowed}
+.status{margin-top:16px; padding:10px 12px; border-radius:8px; background:var(--accent-soft); color:var(--text)}
+.status.bad{background:var(--amber-soft)}
+.status.good{background:var(--green-soft)}
+.meta{margin-top:8px; color:var(--muted); font-size:12px}
+</style>
+</head>
+<body>
+<main>
+  <section class="card">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="Scribe">
+        <defs>
+          <linearGradient id="scribe-mark" x1="8" y1="2" x2="58" y2="62">
+            <stop stop-color="#7EC4F8"/>
+            <stop offset=".45" stop-color="#2B8AD8"/>
+            <stop offset="1" stop-color="#0B5CA8"/>
+          </linearGradient>
+        </defs>
+        <rect width="64" height="64" rx="18" fill="url(#scribe-mark)"/>
+        <path fill="#fff" fill-opacity=".22" d="M14 10c10-6 28-6 36 2 2 8-6 10-16 8-8-2-16-4-20-10z"/>
+        <path fill="#fff" d="M33 9c-8 12-13 25-10 35 1.2 4 5.2 6.4 9.2 6.2 4.2-.2 7.6-2.8 8.6-6.6 2.6-10-1.6-23-7.8-34.6z"/>
+        <path d="M32.6 22.5v16" stroke="#0F6CBD" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="32.6" cy="21.2" r="1.7" fill="#0F6CBD"/>
+        <path d="M15 52.5c7 3.2 16 4.2 24.5 1.2 5.6-2 10.2-1.6 13.5.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>Scribe</h1>
+        <p class="sub">Records the screen, takes screenshots, and writes the transcript in one folder.</p>
+      </div>
+    </div>
+    <ol>
+      <li>Open OBS and leave it open. Choose the whole screen, or one window such as Zoom. A window keeps recording that app when other windows cover it.</li>
+      <li>Type a title and press Start. Do not press Record inside OBS.</li>
+      <li>Press <b id="hotkey">Ctrl+Shift</b> when you want a screenshot.</li>
+      <li>Press Stop. The folder then holds the video, the screenshots, and the transcript.</li>
+    </ol>
+    <label for="title">Title</label>
+    <input id="title" type="text" placeholder="Zoom lesson" autocomplete="off">
+    <label for="mode">What to record</label>
+    <select id="mode">
+      <option value="screen">Whole screen</option>
+      <option value="window">One window</option>
+    </select>
+    <label id="targetLabel" for="target">Screen</label>
+    <select id="target"></select>
+    <div class="row">
+      <button id="openObs" type="button">Open OBS</button>
+      <button id="start" class="primary" type="button">Start</button>
+      <button id="snap" type="button">Screenshot</button>
+      <button id="pause" type="button">Pause</button>
+      <button id="stop" class="stop" type="button">Stop</button>
+      <button id="folder" type="button">Open folder</button>
+    </div>
+    <div id="status" class="status">Checking OBS…</div>
+    <div id="meta" class="meta"></div>
+  </section>
+</main>
+<script>
+const TOKEN = "__WEBINAR_TOKEN__";
+const $ = (id) => document.getElementById(id);
+
+async function api(path, body) {
+  const res = await fetch(path, {
+    method: body ? "POST" : "GET",
+    headers: body ? {"Content-Type": "application/json", "X-Webinar-Token": TOKEN} : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+function clock(seconds) {
+  if (seconds == null) return "";
+  const s = Math.floor(seconds);
+  const h = String(Math.floor(s / 3600)).padStart(2, "0");
+  const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+  const r = String(s % 60).padStart(2, "0");
+  return h + ":" + m + ":" + r;
+}
+
+function fillSelect(sel, items, selected) {
+  if (document.activeElement === sel) return;
+  const sig = items.map((item) => item.id).join("\n") + "|" + selected;
+  if (sel.dataset.sig === sig) return;
+  sel.dataset.sig = sig;
+  sel.innerHTML = "";
+  items.forEach((item) => {
+    const opt = document.createElement("option");
+    opt.value = item.id;
+    opt.textContent = item.name;
+    sel.appendChild(opt);
+  });
+  if ([...sel.options].some((opt) => opt.value === selected)) sel.value = selected;
+}
+
+function show(data) {
+  $("hotkey").textContent = data.hotkey || "Ctrl+Shift";
+  const box = $("status");
+  box.textContent = data.message || data.obs_detail || "";
+  box.className = "status" + (data.obs ? (data.phase === "error" ? " bad" : " good") : " bad");
+  const live = data.phase === "recording" || data.phase === "paused";
+  const busy = live || data.phase === "saving" || data.phase === "transcribing";
+  $("title").disabled = busy;
+  $("mode").disabled = busy;
+  $("target").disabled = busy;
+  $("start").disabled = busy || !data.obs;
+  $("snap").disabled = !live;
+  $("pause").disabled = !live;
+  $("pause").textContent = data.phase === "paused" ? "Resume" : "Pause";
+  $("stop").disabled = !live;
+  $("folder").disabled = !data.folder;
+  if (document.activeElement !== $("mode") && data.mode) $("mode").value = data.mode;
+  const windowMode = $("mode").value === "window";
+  $("targetLabel").textContent = windowMode ? "Window" : "Screen";
+  fillSelect(
+    $("target"),
+    windowMode ? (data.windows || []) : (data.monitors || []),
+    windowMode ? (data.window_id || "") : (data.monitor_id || ""),
+  );
+  const bits = [];
+  if (data.elapsed_s != null && live) bits.push(clock(data.elapsed_s));
+  if (data.snaps) bits.push(data.snaps + " screenshot" + (data.snaps === 1 ? "" : "s"));
+  if (data.folder) bits.push(data.folder);
+  $("meta").textContent = bits.join(" · ");
+}
+
+async function refresh() {
+  try { show(await api("/api/status")); }
+  catch (err) { $("status").textContent = err.message; $("status").className = "status bad"; }
+}
+
+async function act(path, body) {
+  try { show(await api(path, body || {})); }
+  catch (err) { $("status").textContent = err.message; $("status").className = "status bad"; }
+}
+
+function captureBody() {
+  const mode = $("mode").value;
+  const id = $("target").value;
+  return mode === "window" ? {mode, window_id: id} : {mode, monitor_id: id};
+}
+
+$("openObs").onclick = () => act("/api/open-obs");
+$("start").onclick = () => act("/api/start", {title: $("title").value});
+$("snap").onclick = () => act("/api/snap");
+$("pause").onclick = () => act("/api/pause");
+$("stop").onclick = () => act("/api/stop");
+$("folder").onclick = () => act("/api/open-folder");
+$("mode").onchange = () => act("/api/capture", captureBody());
+$("target").onchange = () => act("/api/capture", captureBody());
+$("title").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && !$("start").disabled) $("start").click();
+});
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>

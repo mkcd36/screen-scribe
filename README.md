@@ -98,7 +98,7 @@ There are no official Windows Vulkan binaries of whisper.cpp (latest release is 
 winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--passive --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.22621"
 ```
 
-This names exactly the two pieces the build needs: the MSVC x64 compiler and a Windows SDK (component IDs from Microsoft's [Build Tools component list](https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-build-tools?view=vs-2022)). Do not use `--includeRecommended`: it pulls in Windows 11 SDK 10.0.26100, whose installer was seen failing on its "SDK ARM64 Redistributables" part (`0x80070643`) and rolling the whole SDK back, while winget still reported success.
+This names the MSVC x64 compiler and a Windows SDK (component IDs from Microsoft's [Build Tools component list](https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-build-tools?view=vs-2022)). Do not use `--includeRecommended`. That also installs the ARM64 desktop SDK packages. On 2026-12-04 the 10.0.26100 installer's "SDK ARM64 Redistributables" MSI failed (`0x80070643`) and rolled the whole kit back, while winget still reported success. The same 10.0.26100 kit is fine when installed with only the x64 and x86 desktop features.
 
 **Check, and do not skip it:** winget can report success with the SDK missing, so check for the file the linker needs. This must print `True`:
 
@@ -106,10 +106,10 @@ This names exactly the two pieces the build needs: the MSVC x64 compiler and a W
 Test-Path "C:\Program Files (x86)\Windows Kits\10\Lib\*\um\x64\kernel32.lib"
 ```
 
-If it prints `False`, the SDK did not install. Add it to the existing Build Tools from an elevated PowerShell, then check again:
+If it prints `False`, the SDK rolled back. From an elevated PowerShell, reinstall the cached 10.0.26100 kit with only the desktop x64 and x86 features, then check again. This command exited 0 on 2026-12-04 and wrote `Lib\10.0.26100.0\um\x64\kernel32.lib`. SDK 22621 was not required.
 
 ```powershell
-& "C:\Program Files (x86)\Microsoft Visual Studio\Installer\setup.exe" modify --installPath "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools" --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.22621 --passive --norestart --wait
+& "C:\ProgramData\Microsoft\VisualStudio\Packages\Win11SDK_10.0.26100,version=10.0.26100.18,productarch=neutral\winsdksetup.exe" /features OptionId.DesktopCPPx64 OptionId.DesktopCPPx86 /quiet /norestart
 ```
 
 **6b. CMake.**
@@ -197,7 +197,7 @@ Expected files: `ggml-large-v3-turbo.bin` and `ggml-silero-v6.2.0.bin`. Sources:
 .\build\bin\Release\whisper-cli.exe -m models\ggml-large-v3-turbo.bin -f samples\jfk.wav
 ```
 
-`samples\jfk.wav` ships in the whisper.cpp repo. Near the top of the output you want a line like `ggml_vulkan: Found 1 Vulkan devices:` followed by one naming the Radeon RX 6600 XT. The line format comes from the shared ggml Vulkan backend as seen in llama.cpp logs; the exact whisper.cpp text was not confirmed (unverified). If no `ggml_vulkan` line appears, whisper ran on the CPU; see Troubleshooting.
+`samples\jfk.wav` ships in the whisper.cpp repo. Near the top of the output you want `ggml_vulkan: Found 1 Vulkan devices:` followed by a line naming the Radeon RX 6600 XT. Confirmed on v1.9.6 (`96ec4d9`) on 2026-12-04: that line named `AMD Radeon RX 6600 XT (AMD proprietary driver)`, `use gpu = 1`, and the 11-second clip transcribed in 7.2 s. If no `ggml_vulkan` line appears, whisper ran on the CPU; see Troubleshooting.
 
 ## Configure
 
@@ -232,7 +232,7 @@ notepad "$env:APPDATA\WebinarScribe\settings.json"
 | `output_base` | `~/Videos/WebinarScribe` | where session folders go |
 | `obs_host`, `obs_port` | `localhost`, `4455` | OBS WebSocket address |
 | `obs_source` | (current scene) | source or scene to screenshot for slide snaps |
-| `snap_hotkey` | `ctrl+alt+s` | global hotkey that snaps a slide |
+| `snap_hotkey` | `ctrl+alt+s` | global hotkey that snaps a slide. Two modifiers with no letter also work, for example `ctrl+shift` |
 | `remux_to_mp4` | `true` | remux OBS's `.mkv` to `recording.mp4` after Stop |
 
 Check everything so far:
@@ -280,7 +280,15 @@ setx SCRIBE_OBS_PASSWORD "paste-password-here"
 
 ## Daily use
 
-Start OBS first (it can sit minimized), then:
+Open OBS and leave it open. Then start the Scribe page:
+
+```powershell
+uv run python scripts/scribe_page.py
+```
+
+The page chooses the OBS source. **Whole screen** records that monitor, including whatever you drag onto it. **One window** records that app with Modern (WGC), so other windows can cover it and stay out of the video. Leave the chosen window open. Do not press Record inside OBS. Start on the page. **Ctrl+Shift** snaps a slide when `snap_hotkey` is `ctrl+shift` (the Screenshot button does the same). Stop writes `recording.mp4`, `slides\`, and `transcript.md` in a new folder under `output_base`.
+
+The terminal does the same job:
 
 ```powershell
 cd $env:USERPROFILE\webinar-scribe
@@ -293,7 +301,7 @@ uv run scribe record --title "AWS Networking 101" --prompt "VPC, CIDR, Transit G
 
 | Key | Action |
 |---|---|
-| **Ctrl+Alt+S** (global) or **Enter** in the terminal | snap the current slide |
+| `snap_hotkey` (default **Ctrl+Alt+S**; **Ctrl+Shift** is `ctrl+shift`) or **Enter** | snap the current slide |
 | `p` | pause or resume |
 | `q` | stop |
 
@@ -326,14 +334,14 @@ uv run scribe process "<session-folder>" --force
 | `warn VAD model` | Not fatal: transcription still runs but without voice-activity filtering. Set `vad_model` to `ggml-silero-v6.2.0.bin` (long silences can cause repeated or invented text without it). |
 | `settings file:` line shows an unexpected path | `SCRIBE_SETTINGS` is set in your environment; clear it or point it at the right file. |
 | `scribe record` cannot reach OBS | OBS must be running with the WebSocket server enabled. Check port 4455 against `obs_port`, and that the password matches (an authentication error usually means the stored password is stale; re-run the `keyring set` command). |
-| Window capture is black | Chrome and other browsers with hardware acceleration often capture black with the older capture method. In the Window Capture source properties, set Capture Method to Windows 10 (1903 and up) (OBS 25+ added it; [forum report](https://obsproject.com/forum/threads/improved-window-capture-on-hardware-accelerated-windows-auto-crop-to-window-for-display-capture.85860/latest)). If still black, turn off hardware acceleration in the browser settings and fully restart the browser ([forum report](https://obsproject.com/forum/threads/window-capture-shows-black-only-for-chrome.135388)). Display Capture is a last resort because it shows everything on screen. |
+| Window capture is black | On OBS 33 the working method is **Modern (WGC)**. Automatic and Legacy (BitBlt) miss hardware-accelerated windows and record a black picture while desktop audio still works. The Scribe page sets Modern (WGC) when you pick One window. If a browser is still black, turn off that browser's hardware acceleration and restart it ([forum report](https://obsproject.com/forum/threads/window-capture-shows-black-only-for-chrome.135388)). Whole screen (Display Capture) records the monitor instead, including other windows on top. |
 | Whisper falls back to CPU (no `ggml_vulkan` line, very slow) | It was built without Vulkan. Delete the `build` folder in `whisper.cpp`, confirm `glslc --version` and `echo $env:VULKAN_SDK` work in the same terminal, and re-run step 8. Confirm the GPU is listed by `vulkaninfo --summary` and update the Adrenalin driver. |
 | `cmake` cannot find Vulkan or `glslc` | The terminal was opened before the Vulkan SDK install. Open a new Developer PowerShell and retry. |
-| `LNK1181: cannot open input file 'kernel32.lib'` during configure | The Windows SDK is missing even though Build Tools "installed". Run the step 6a check and its repair command, then delete whisper.cpp's `build` folder and configure again. |
+| `LNK1181: cannot open input file 'kernel32.lib'` during configure | The Windows SDK rolled back after the ARM64 redistributable failed, even though Build Tools "installed". Run the step 6a `winsdksetup.exe` repair (x64 and x86 desktop features only), delete whisper.cpp's `build` folder, and configure again. CMake's `cmTC_*.exe` files are that compiler test, not state. |
 | `winget` fails every package with `0x8a15005e` | The Microsoft Store source is failing (seen behind TLS-intercepting networks). Add `--source winget` to the install command. |
 | `uv sync` or `uv python install` fails with `UnknownIssuer` | The network is intercepting TLS. Run `$env:UV_SYSTEM_CERTS = "1"` in that terminal and retry. |
 | `dir models\*.bin` finds nothing after step 9 | The models were saved in the folder you ran the script from. Move them into `models\`, or re-run with `models` as the second argument. |
-| Ctrl+Alt+S does nothing, or the app says the hotkey is taken | Another program owns that global combination. Set a different `snap_hotkey` in `settings.json` (same `ctrl+alt+s` format, for example `ctrl+alt+g`), or use Enter in the terminal. |
+| Ctrl+Alt+S does nothing, or the app says the hotkey is taken | Another program owns that global combination. Set a different `snap_hotkey` in `settings.json` (for example `ctrl+shift` or `ctrl+alt+g`), or use Enter in the terminal. |
 | Slide snap fails | `obs_source` names a source that does not exist. Leave it empty to use the current scene, or set it to the exact source name. |
 
 ## Developing on macOS
@@ -351,7 +359,7 @@ uv run pytest
 ```
 webinar-scribe/
 ├── docs/        Design review, original PRD, session log
-├── scripts/     Python package (the scribe CLI, pipeline stages, recorder)
+├── scripts/     Python package (the scribe CLI, pipeline, recorder, Scribe page)
 ├── tests/       Pytest tests + synthetic fixtures
 ├── outputs/     Dated generated deliverables
 ├── archive/     Superseded material

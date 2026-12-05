@@ -111,11 +111,12 @@ scribe process <folder|mp4> [--from stage] [--force]
      - `SaveSourceScreenshot` wrote full-resolution 1920×1080 PNGs mid-recording.
      - **Pause needs a recording encoder of its own:** in Simple mode with Recording Quality "Same as stream", OBS answers PauseRecord with success but keeps recording. `scribe record` now checks the pause took effect.
      - Desktop audio was captured, and whisper (`base.en`, Metal) transcribed a 27 s spoken clip almost word for word in about a second.
-     - Re-check the pause behaviour on Windows with the AMD encoder.
+     - **Re-checked on Windows, OBS 33, AMD encoder, Simple output, recording quality Small, MKV (2026-12-04).** Wall clock 150.2 s with a 30.0 s pause (60.1–90.1). OBS `outputDuration` stayed at 59.7 s through the pause and finished at 119.8 s. ffprobe of `recording.mp4` is 119.9 s. The paused half-minute is not in the file. Two snaps landed at 29.6 s and 89.7 s on OBS's clock. The scene was empty, so the PNGs are blank.
 2. **whisper.cpp Vulkan on gfx1032:** build with `-DGGML_VULKAN=1`, transcribe 10 min with large-v3-turbo + VAD, and record the speed and the VRAM peak.
-   - **Still open (first attempt 2026-12-04).** Configure stopped before any build: the Windows SDK had rolled back (`kernel32.lib` missing, LNK1181) while winget reported Build Tools installed. "About an hour" assumes a linker that can find `kernel32.lib`; the README's step 6a check now catches this first.
-   - Confirmed on the target PC: the RX 6600 XT is visible to Vulkan (driver 26.7.1); CMake 4.4.4, OBS 33.0.3, Vulkan SDK 1.4.363.0, Build Tools 17.14.45 (MSVC 14.44.35207). large-v3-turbo measured 1,624,555,275 bytes.
-   - Record the whisper.cpp commit the spike builds. That first attempt cloned master (`1978877`), not the v1.9.6 tag this review checked; the README now pins `--branch v1.9.6`.
+   - **Toolchain passed (2026-12-04), 10-minute timing still open.** The first configure stopped at `LNK1181` because the 10.0.26100 installer rolled `kernel32.lib` back after its ARM64 redistributable failed (`0x80070643`) while winget reported success. Reinstalling that same kit with only `OptionId.DesktopCPPx64` and `OptionId.DesktopCPPx86` exited 0 and restored `Lib\10.0.26100.0\um\x64\kernel32.lib`. SDK 22621 was not installed.
+   - v1.9.6 (`96ec4d9`) configured with `-DGGML_VULKAN=1` (CMake 4.4.4 warned about `cmake_minimum_required` below 3.10; the build continued) and produced `build\bin\Release\whisper-cli.exe`. `samples\jfk.wav` (11 s) transcribed on the RX 6600 XT: `ggml_vulkan` named `AMD Radeon RX 6600 XT (AMD proprietary driver)`, `use gpu = 1`, total time 7.2 s.
+   - **10-minute run (2026-12-04):** first 10:00 of a local course video, large-v3-turbo plus the VAD model. `scribe process` finished in 37.2 s wall clock (about 16× realtime), 71 segments, transcript through 00:10:00. Dedicated GPU memory on the discrete adapter peaked at 4,823 MB (about 4.8 GB of 8 GB), up from about 2.9 GB before the model loaded. No slides in this run.
+   - Confirmed on the target PC: CMake 4.4.4, OBS 33.0.3, Vulkan SDK 1.4.363.0, Build Tools 17.14.45 (MSVC 14.44.35207). large-v3-turbo measured 1,624,555,275 bytes. The README pins `--branch v1.9.6`.
 
 ---
 
