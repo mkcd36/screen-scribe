@@ -26,6 +26,13 @@ class Settings:
     vad_model: str = ""  # path to ggml-silero-v6.2.0.bin (strongly recommended)
     language: str = "en"
     keep_wav: bool = False  # delete audio.wav after a successful transcription
+    # Recorder (OBS via obs-websocket). The password is NOT a setting: see credentials.py.
+    output_base: str = ""  # where session folders go; "" = ~/Videos/WebinarScribe
+    obs_host: str = "localhost"
+    obs_port: str = "4455"
+    obs_source: str = ""  # source/scene to screenshot; "" = current program scene
+    snap_hotkey: str = "ctrl+alt+s"  # global hotkey (Windows) to snap a slide
+    remux_to_mp4: bool = True  # after Stop, remux OBS's .mkv to recording.mp4 (stream copy)
 
 
 def default_settings_path() -> Path:
@@ -42,6 +49,14 @@ def _coerce(value: str, current: object) -> object:
     if isinstance(current, bool):
         return value.strip().lower() in {"1", "true", "yes", "on"}
     return value
+
+
+def output_base(settings: Settings) -> Path:
+    return (
+        Path(settings.output_base)
+        if settings.output_base
+        else (Path.home() / "Videos" / "WebinarScribe")
+    )
 
 
 def load_settings(path: Path | None = None) -> Settings:
