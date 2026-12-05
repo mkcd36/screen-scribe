@@ -23,7 +23,7 @@ Records long-form training webinars on Windows and turns them, 100% locally, int
 - **Language:** Python 3.12, uv, hatchling (portfolio standard)
 - **Dependencies:** typer (the `scribe` CLI); httpx is reserved for the optional LLM phase
 - **External binaries (not pip):** `ffmpeg`/`ffprobe`, `whisper-cli` (whisper.cpp; `brew install whisper-cpp` on the Mac, built with `-DGGML_VULKAN=1` on Windows). `llama-server` is needed only for the optional LLM phase.
-- **Recorder:** **open decision.** OBS + `obsws-python` is recommended; a thin C# ScreenRecorderLib app is the fallback. See DESIGN-REVIEW.
+- **Recorder:** OBS Studio driven over obs-websocket v5 (`obsws-python`), decided 2026-12-04. Code lives in `scripts/recorder/` behind the `Recorder` protocol. The OBS password comes from `SCRIBE_OBS_PASSWORD` or the OS keychain (`scripts/credentials.py`), never settings.json.
 - **Tests:** pytest (`uv run pytest -q`), plus ruff and pyright
 
 ## Architectural Invariants

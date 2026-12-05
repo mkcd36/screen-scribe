@@ -7,7 +7,8 @@
 
 1. **Core product = recording + transcript + screenshots, kept in sync by timestamp.** LLM study notes are **optional and deferred**; the owner can generate notes with any LLM from the core outputs.
 2. **No transcript slicing.** If local notes are ever built, they come from a single pass over the whole transcript (see the appendix).
-3. **Python pipeline, recorder swappable behind a session-folder contract.** The recorder choice (OBS or a C# app) is still open.
+3. **Python pipeline, recorder swappable behind a session-folder contract.**
+4. **Recorder: OBS Studio + `obsws-python`.** OBS is the visible UI; `scribe record` drives it from the terminal, with a global snap hotkey on Windows.
 
 ## Verdict
 
@@ -61,7 +62,7 @@ scribe process <folder|mp4> [--from stage] [--force]
 | `transcript.srt` / `.txt` / `.json` | whisper-cli | the raw transcript (`.json` gives segment timing) |
 | **`transcript.md`** | `render` stage (code, no LLM) | **an LLM-ready combined view:** `## [HH:MM]` anchor per minute, transcript text, and each slide embedded at its timestamp. Drop the folder into any LLM to get notes. |
 
-### Open decision: recorder
+### Recorder decision: OBS + Python (owner decision 2026-12-04)
 
 | Option | For | Against |
 |---|---|---|
@@ -97,7 +98,7 @@ scribe process <folder|mp4> [--from stage] [--force]
 
 1. **Session schema + fixtures**: `session.json` and `bookmarks.jsonl` models, atomic I/O, and slide naming. *(Mac)*
 2. **`scribe process`**: ffmpeg → whisper-cli → align → `transcript.md`, with idempotent and resumable stages. *(Mac)*
-3. **Recorder**: start/pause/stop, snapshot hotkey, crash recovery. OBS or C#, per the open decision.
+3. **Recorder (OBS)**: `scribe record` / `scribe recover`: start, pause, stop, snapshot hotkey (Ctrl+Alt+S), and crash recovery.
 4. **Windows hardening**: the whisper Vulkan build, the silence alarm, the disk-space check, and Job Object child cleanup.
 5. *(Optional)* **Local LLM notes**: see the appendix.
 
