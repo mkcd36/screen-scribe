@@ -19,7 +19,7 @@ def obs_password() -> str:
     if value:
         return value
     try:
-        import keyring  # optional; not a hard dependency
+        import keyring  # pyright: ignore[reportMissingImports]  # optional dependency
     except ImportError:
         return ""
     try:
