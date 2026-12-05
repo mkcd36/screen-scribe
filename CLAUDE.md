@@ -21,8 +21,8 @@ Records long-form training webinars on Windows and turns them, 100% locally, int
 ## Tech Stack
 
 - **Language:** Python 3.12, uv, hatchling (portfolio standard)
-- **Dependencies:** typer (the `scribe` CLI), httpx (the OpenAI-compatible client to llama-server)
-- **External binaries (not pip):** `ffmpeg`, `whisper-cli` (whisper.cpp; on Windows, built with `-DGGML_VULKAN=1`), `llama-server` (llama.cpp)
+- **Dependencies:** typer (the `scribe` CLI); httpx is reserved for the optional LLM phase
+- **External binaries (not pip):** `ffmpeg`/`ffprobe`, `whisper-cli` (whisper.cpp; `brew install whisper-cpp` on the Mac, built with `-DGGML_VULKAN=1` on Windows). `llama-server` is needed only for the optional LLM phase.
 - **Recorder:** **open decision.** OBS + `obsws-python` is recommended; a thin C# ScreenRecorderLib app is the fallback. See DESIGN-REVIEW.
 - **Tests:** pytest (`uv run pytest -q`), plus ruff and pyright
 
@@ -30,8 +30,10 @@ Records long-form training webinars on Windows and turns them, 100% locally, int
 
 - **100% local.** No cloud API calls or telemetry at runtime. The LLM is a local llama-server only.
 - **The session folder is the contract.** The recorder writes it and `scribe process` reads it: `session.json`, `recording.mp4`, `bookmarks.jsonl`, `slides/`. The recorder is swappable behind it; change the schema only deliberately.
-- **GPU stages run one at a time.** whisper exits before llama-server starts, and the pipeline owns the server's lifecycle. Nothing processes while a recording is live.
-- **Code places slides, not the LLM.** Slide images and the appendix are inserted by code; the LLM never rewrites image paths.
+- **GPU stages run one at a time.** Nothing processes while a recording is live. If the optional LLM stage is built, whisper exits before llama-server starts and the pipeline owns the server's lifecycle.
+- **Core outputs come first.** The product is recording + transcript + screenshots, kept in sync by timestamp, plus a deterministic `transcript.md`. LLM notes are an optional, deferred phase (owner decision 2026-12-04).
+- **No transcript slicing.** If local notes are built, they come from one pass over the whole transcript; never chunk or map-reduce (owner decision 2026-12-04). Design and model shortlist: DESIGN-REVIEW, appendix.
+- **Code places slides, never an LLM.** Slide images are placed by timestamp in code.
 - **Stages are idempotent and resumable.** Each stage skips when its output is newer than its input, and all writes are atomic.
 
 ## Conventions
