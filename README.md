@@ -22,7 +22,7 @@ Paste `transcript.md` into any LLM to get notes. The app itself makes no LLM cal
 
 Do the steps in order. Each has a check; do not move on until the check passes. Use **Windows PowerShell or Windows Terminal** unless a step says otherwise. After any step that changes PATH, open a **new** terminal before the check.
 
-`winget` ships with current Windows 10/11 (App Installer). Confirm with `winget --version`. Package IDs below were confirmed to exist in the [winget-pkgs repository](https://github.com/microsoft/winget-pkgs/tree/master/manifests) on 2026-12-04; run `winget show <id>` if one is ever rejected.
+`winget` ships with current Windows 10/11 (App Installer). Confirm with `winget --version`. Package IDs below were confirmed to exist in the [winget-pkgs repository](https://github.com/microsoft/winget-pkgs/tree/master/manifests) on 2026-12-04; run `winget show <id>` if one is ever rejected. If every install fails with `0x8a15005e` (seen on a network that intercepts TLS: winget fails while searching the Microsoft Store source), add `--source winget` to each `winget install` command.
 
 ### 1. Update the AMD graphics driver (Vulkan)
 
@@ -62,6 +62,12 @@ uv python install 3.12
 uv --version
 ```
 
+If uv fails with a certificate error (`UnknownIssuer`), the network is intercepting TLS. Tell uv to trust the Windows certificate store for this terminal, then retry (uv 0.11+; older uv used `UV_NATIVE_TLS`, now deprecated):
+
+```powershell
+$env:UV_SYSTEM_CERTS = "1"
+```
+
 ### 4. FFmpeg (ffmpeg and ffprobe on PATH)
 
 Why: extracts the audio for transcription and remuxes the recording to MP4.
@@ -89,10 +95,22 @@ There are no official Windows Vulkan binaries of whisper.cpp (latest release is 
 **6a. Visual Studio 2022 Build Tools with the C++ workload.** `winget install` alone gives only the core workload, so pass the workload through `--override` (see [Microsoft: winget with Visual Studio](https://learn.microsoft.com/en-us/visualstudio/install/use-command-line-parameters-to-install-visual-studio?view=vs-2022)). The workload ID for "Desktop development with C++" in Build Tools is `Microsoft.VisualStudio.Workload.VCTools` ([workload IDs](https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-build-tools?view=vs-2022)). This takes several minutes and needs an elevated prompt; winget will ask for approval.
 
 ```powershell
-winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--passive --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+winget install --id Microsoft.VisualStudio.2022.BuildTools -e --override "--passive --wait --norestart --add Microsoft.VisualStudio.Workload.VCTools --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.22621"
 ```
 
-`--includeRecommended` adds the MSVC compiler, the Windows SDK and the CMake tools. Check: search the Start menu for "Developer PowerShell for VS 2022"; it exists.
+This names exactly the two pieces the build needs: the MSVC x64 compiler and a Windows SDK (component IDs from Microsoft's [Build Tools component list](https://learn.microsoft.com/en-us/visualstudio/install/workload-component-id-vs-build-tools?view=vs-2022)). Do not use `--includeRecommended`: it pulls in Windows 11 SDK 10.0.26100, whose installer was seen failing on its "SDK ARM64 Redistributables" part (`0x80070643`) and rolling the whole SDK back, while winget still reported success.
+
+**Check, and do not skip it:** winget can report success with the SDK missing, so check for the file the linker needs. This must print `True`:
+
+```powershell
+Test-Path "C:\Program Files (x86)\Windows Kits\10\Lib\*\um\x64\kernel32.lib"
+```
+
+If it prints `False`, the SDK did not install. Add it to the existing Build Tools from an elevated PowerShell, then check again:
+
+```powershell
+& "C:\Program Files (x86)\Microsoft Visual Studio\Installer\setup.exe" modify --installPath "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools" --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.22621 --passive --norestart --wait
+```
 
 **6b. CMake.**
 
@@ -139,11 +157,13 @@ Use **Developer PowerShell for VS 2022** (Start menu) for the build, or any term
 
 ```powershell
 cd $env:USERPROFILE
-git clone https://github.com/ggml-org/whisper.cpp
+git clone --branch v1.9.6 --depth 1 https://github.com/ggml-org/whisper.cpp
 cd whisper.cpp
 cmake -B build -DGGML_VULKAN=1
 cmake --build build -j --config Release
 ```
+
+`--branch v1.9.6` pins the release this app was checked against (the same version Homebrew installs on the Mac), so both machines transcribe identically. CMake 4.x warns that whisper.cpp's `cmake_minimum_required` is below 3.10; that warning is harmless. If configure fails for any reason, delete the `build` folder before retrying (`Remove-Item -Recurse -Force build`), because CMake caches the failed result.
 
 The Visual Studio generator is multi-config, so the executable lands in a `Release` folder. This path is the one the repo's own `download-vad-model.cmd` falls back to:
 
@@ -159,13 +179,15 @@ Check:
 
 ### 9. Download the whisper model and the VAD model
 
-Both scripts download from Hugging Face with PowerShell's BITS transfer and drop the file next to the script, in `models\`. The large-v3-turbo model is about 1.5 GB (unverified size).
+Both scripts download from Hugging Face with PowerShell's BITS transfer. **Pass `models` as the second argument.** Without it the files land in whatever folder you ran the command from, not in `models\` (the scripts read `%CD%` inside a parenthesized block, so it resolves to the caller's folder). Run these from the `whisper.cpp` folder:
 
 ```powershell
-.\models\download-ggml-model.cmd large-v3-turbo
-.\models\download-vad-model.cmd silero-v6.2.0
+.\models\download-ggml-model.cmd large-v3-turbo models
+.\models\download-vad-model.cmd silero-v6.2.0 models
 dir models\*.bin
 ```
+
+Measured sizes: `ggml-large-v3-turbo.bin` is 1,624,555,275 bytes (about 1.5 GB) and `ggml-silero-v6.2.0.bin` is 885,098 bytes.
 
 Expected files: `ggml-large-v3-turbo.bin` and `ggml-silero-v6.2.0.bin`. Sources: the [model script](https://github.com/ggml-org/whisper.cpp/blob/master/models/download-ggml-model.cmd) and the [VAD script](https://github.com/ggml-org/whisper.cpp/blob/master/models/download-vad-model.cmd). (The whisper.cpp README's VAD example names the file `silero-v6.2.0-ggml.bin`, but the script saves `ggml-silero-v6.2.0.bin`. Trust the script.)
 
@@ -307,6 +329,10 @@ uv run scribe process "<session-folder>" --force
 | Window capture is black | Chrome and other browsers with hardware acceleration often capture black with the older capture method. In the Window Capture source properties, set Capture Method to Windows 10 (1903 and up) (OBS 25+ added it; [forum report](https://obsproject.com/forum/threads/improved-window-capture-on-hardware-accelerated-windows-auto-crop-to-window-for-display-capture.85860/latest)). If still black, turn off hardware acceleration in the browser settings and fully restart the browser ([forum report](https://obsproject.com/forum/threads/window-capture-shows-black-only-for-chrome.135388)). Display Capture is a last resort because it shows everything on screen. |
 | Whisper falls back to CPU (no `ggml_vulkan` line, very slow) | It was built without Vulkan. Delete the `build` folder in `whisper.cpp`, confirm `glslc --version` and `echo $env:VULKAN_SDK` work in the same terminal, and re-run step 8. Confirm the GPU is listed by `vulkaninfo --summary` and update the Adrenalin driver. |
 | `cmake` cannot find Vulkan or `glslc` | The terminal was opened before the Vulkan SDK install. Open a new Developer PowerShell and retry. |
+| `LNK1181: cannot open input file 'kernel32.lib'` during configure | The Windows SDK is missing even though Build Tools "installed". Run the step 6a check and its repair command, then delete whisper.cpp's `build` folder and configure again. |
+| `winget` fails every package with `0x8a15005e` | The Microsoft Store source is failing (seen behind TLS-intercepting networks). Add `--source winget` to the install command. |
+| `uv sync` or `uv python install` fails with `UnknownIssuer` | The network is intercepting TLS. Run `$env:UV_SYSTEM_CERTS = "1"` in that terminal and retry. |
+| `dir models\*.bin` finds nothing after step 9 | The models were saved in the folder you ran the script from. Move them into `models\`, or re-run with `models` as the second argument. |
 | Ctrl+Alt+S does nothing, or the app says the hotkey is taken | Another program owns that global combination. Set a different `snap_hotkey` in `settings.json` (same `ctrl+alt+s` format, for example `ctrl+alt+g`), or use Enter in the terminal. |
 | Slide snap fails | `obs_source` names a source that does not exist. Leave it empty to use the current scene, or set it to the exact source name. |
 
