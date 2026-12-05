@@ -138,7 +138,7 @@ vulkaninfo --summary
 
 ### 7. Get the project
 
-Why: the repo is private, so Git needs to sign in to GitHub once. Git for Windows includes Git Credential Manager, which opens a browser sign-in on the first clone (unverified; check `git credential-manager --version`). The alternative is the GitHub CLI: `winget install --id GitHub.cli -e` (unverified ID), then `gh auth login` (interactive; choose HTTPS) and `gh auth setup-git` (unverified what it configures).
+The repo is public, so cloning needs no sign-in. Sign-in is needed only to push changes: Git for Windows includes Git Credential Manager, which opens a browser sign-in on the first push (unverified; check `git credential-manager --version`). The alternative is the GitHub CLI: `winget install --id GitHub.cli -e` (unverified ID), then `gh auth login` (interactive; choose HTTPS) and `gh auth setup-git` (unverified what it configures). Before your first commit, set your identity to your GitHub noreply address (GitHub → Settings → Emails) so your personal email never lands in public history: `git config user.email "<id>+<user>@users.noreply.github.com"`.
 
 ```powershell
 cd $env:USERPROFILE
