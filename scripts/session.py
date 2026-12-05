@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import tempfile
+import time
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime
 from pathlib import Path
@@ -22,6 +23,23 @@ from scripts.models import SCHEMA_VERSION, STAGES, Bookmark, SessionState, Stage
 log = logging.getLogger(__name__)
 
 VIDEO_SUFFIXES = (".mp4", ".mkv", ".mov")
+
+# Windows: a target held open by an editor preview, indexer or antivirus raises
+# PermissionError on replace. Retry briefly before giving up.
+_RETRY_ATTEMPTS = 5
+_RETRY_DELAY_S = 0.2
+
+
+def replace_with_retry(src: Path, dst: Path) -> None:
+    """`src.replace(dst)`, retrying PermissionError a few times (Windows file locks)."""
+    for attempt in range(_RETRY_ATTEMPTS):
+        try:
+            src.replace(dst)
+            return
+        except PermissionError:
+            if attempt == _RETRY_ATTEMPTS - 1:
+                raise
+            time.sleep(_RETRY_DELAY_S)
 
 
 def format_hms(seconds: float) -> str:
@@ -99,7 +117,7 @@ def atomic_write_text(path: Path, text: str) -> None:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())
-        Path(tmp_name).replace(path)
+        replace_with_retry(Path(tmp_name), path)
     except BaseException:
         with contextlib.suppress(OSError):
             Path(tmp_name).unlink()
@@ -157,13 +175,28 @@ def session_for_target(target: Path) -> Path:
     """Map a CLI target (session folder or video file) to a session root."""
     if target.is_dir():
         paths = SessionPaths(target)
-        has_recording = (target / "recording.mp4").exists() or (target / "recording.mkv").exists()
-        if not (paths.session_json.exists() or has_recording):
+        if paths.session_json.exists():
+            return target
+        found = next(
+            (n for n in ("recording.mp4", "recording.mkv") if (target / n).is_file()), None
+        )
+        if found is None:
             raise ValueError(f"{target} is not a session folder (no session.json or recording)")
+        # A folder with a recording but no session.json was not made by the recorder
+        # (which always writes session.json), so the recording is complete.
+        state = new_session(target, target.name, recording=found)
+        state.finalized = True
+        save_session(target, state)
         return target
     if target.suffix.lower() in VIDEO_SUFFIXES:
         root = target.parent / f"{target.stem}.scribe"
-        new_session(root, target.stem, recording=str(target.resolve()))
+        resolved = str(target.resolve())
+        state = new_session(root, target.stem, recording=resolved)
+        if state.recording != resolved:
+            raise ValueError(
+                f"{root} already belongs to {state.recording}; "
+                f"rename {target.name} so its session folder does not collide"
+            )
         return root
     raise ValueError(
         f"{target}: expected a session folder or a video ({', '.join(VIDEO_SUFFIXES)})"
@@ -174,6 +207,13 @@ def append_bookmark(root: Path, bm: Bookmark) -> None:
     path = SessionPaths(root).bookmarks
     path.parent.mkdir(parents=True, exist_ok=True)
     line = json.dumps(asdict(bm), separators=(",", ":")) + "\n"
+    # After a crash mid-write the file may end in a torn fragment with no newline;
+    # start on a fresh line so the new bookmark is not glued onto it.
+    if path.is_file() and path.stat().st_size > 0:
+        with path.open("rb") as f:
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) != b"\n":
+                line = "\n" + line
     with path.open("a", encoding="utf-8", newline="") as f:
         f.write(line)
         f.flush()
@@ -194,7 +234,16 @@ def read_bookmarks(root: Path) -> list[Bookmark]:
     for pos, (n, line) in enumerate(numbered):
         try:
             data = json.loads(line)
-            result.append(Bookmark(**{k: v for k, v in data.items() if k in known}))
+            bm = Bookmark(**{k: v for k, v in data.items() if k in known})
+            if (
+                not isinstance(bm.index, int)
+                or isinstance(bm.index, bool)
+                or not isinstance(bm.elapsed_s, int | float)
+                or isinstance(bm.elapsed_s, bool)
+                or not isinstance(bm.file, str)
+            ):
+                raise TypeError("index must be int, elapsed_s a number, file a string")
+            result.append(bm)
         except (ValueError, TypeError, AttributeError) as exc:
             if pos == len(numbered) - 1:
                 log.warning("%s: skipping unreadable last line %d (crash mid-write?)", path, n)

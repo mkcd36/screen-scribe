@@ -103,7 +103,7 @@ def render_transcript_md(
             if b != bucket:
                 flush()
                 bucket = b
-                blocks.append(f"## [{_hms(b * anchor_every_s)[:5]}]")
+                blocks.append(f"## [{_hms(b * anchor_every_s).rsplit(':', 1)[0]}]")
             text = seg.text.strip()
             if text:
                 para.append(text)

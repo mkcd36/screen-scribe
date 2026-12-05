@@ -14,7 +14,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 from scripts.models import Segment
+from scripts.session import replace_with_retry
 from scripts.settings import Settings
+
+_WHISPER_OUTPUTS = (".json", ".srt", ".txt")
 
 TAIL_LINES = 20
 
@@ -97,15 +100,17 @@ def extract_audio(
 ) -> None:
     """Extract 16 kHz mono WAV atomically: write a .partial.wav, then replace."""
     partial = wav.with_name(wav.stem + ".partial.wav")
+    cmd = extract_audio_cmd(settings, video, partial)
     try:
-        cmd = extract_audio_cmd(settings, video, partial)
         run_tool(cmd, on_line)
         if not partial.is_file():
             raise ToolError(cmd, 0, [], note=f"ffmpeg exited 0 but wrote no {partial}")
-        partial.replace(wav)  # atomic, same as os.replace
     except BaseException:
         partial.unlink(missing_ok=True)
         raise
+    # Extraction finished: if only the final rename fails (Windows file lock), keep the
+    # partial so hours of work are not discarded.
+    replace_with_retry(partial, wav)
 
 
 def probe_duration(settings: Settings, path: Path) -> float:
@@ -120,7 +125,9 @@ def probe_duration(settings: Settings, path: Path) -> float:
         str(path),
     ]
     try:
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        proc = subprocess.run(
+            cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False
+        )
     except FileNotFoundError as exc:
         raise ToolError(
             cmd,
@@ -189,6 +196,9 @@ def transcribe(
     warnings: list[str] = []
     if not settings.vad_model:
         warnings.append("VAD model not configured: long silences may produce hallucinated text")
+    # Remove previous outputs so a run that writes nothing can't pass off old files as new.
+    for ext in _WHISPER_OUTPUTS:
+        (out_stem.parent / (out_stem.name + ext)).unlink(missing_ok=True)
     run_tool(cmd, on_line)
     # whisper appends ".json" to the stem string, so do not use with_suffix on dotted stems.
     json_path = out_stem.parent / (out_stem.name + ".json")
@@ -198,12 +208,15 @@ def transcribe(
 
 
 def parse_whisper_json(path: Path) -> list[Segment]:
-    data = json.loads(path.read_text(encoding="utf-8"))
     segments = []
-    for item in data.get("transcription", []):
-        text = str(item.get("text", "")).strip()
-        if not text:
-            continue
-        offsets = item["offsets"]
-        segments.append(Segment(offsets["from"] / 1000, offsets["to"] / 1000, text))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for item in data.get("transcription", []):
+            text = str(item.get("text", "")).strip()
+            if not text:
+                continue
+            offsets = item["offsets"]
+            segments.append(Segment(offsets["from"] / 1000, offsets["to"] / 1000, text))
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise ValueError(f"{path}: malformed whisper JSON ({exc})") from exc
     return sorted(segments, key=lambda s: s.start_s)

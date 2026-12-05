@@ -74,7 +74,13 @@ def run(
         raise PipelineError(f"recording not found: {paths.recording_path}")
 
     def forced(stage: str) -> bool:
-        return force or (from_stage is not None and STAGES.index(stage) >= STAGES.index(from_stage))
+        return (
+            force
+            or (from_stage is not None and STAGES.index(stage) >= STAGES.index(from_stage))
+            # A stage that did not finish (failed, interrupted) re-runs even when a
+            # partial output looks newer than its inputs.
+            or state.stages.get(stage) != "done"
+        )
 
     need_transcribe = forced("transcribe") or is_stale(
         paths.transcript_json, [paths.recording_path]
@@ -116,7 +122,11 @@ def run(
             prompt=state.prompt,
             on_line=log,
         )
-        warnings = [*warnings, *_coverage_warnings(settings, paths)]
+        try:
+            warnings = [*warnings, *_coverage_warnings(settings, paths)]
+        except ValueError:
+            paths.transcript_json.unlink(missing_ok=True)  # never render a broken transcript
+            raise
         if not settings.keep_wav:
             paths.audio_wav.unlink(missing_ok=True)
         return StageResult("transcribe", ran=True, detail="transcript.json", warnings=warnings)

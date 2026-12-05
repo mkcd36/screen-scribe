@@ -117,8 +117,9 @@ def test_transcribe_missing_json(tmp_path, monkeypatch):
 
 
 def test_transcribe_returns_vad_warning(tmp_path, monkeypatch):
-    monkeypatch.setattr(media, "run_tool", lambda cmd, on_line=None: None)
-    (tmp_path / "x.json").write_text("{}")
+    monkeypatch.setattr(
+        media, "run_tool", lambda cmd, on_line=None: (tmp_path / "x.json").write_text("{}")
+    )
     w = media.transcribe(S, tmp_path / "a.wav", tmp_path / "x", language="en", prompt="")
     assert len(w) == 1
     assert "VAD" in w[0]
