@@ -30,7 +30,7 @@ def process(
     try:
         root = pipeline.resolve_target(target)
         pipeline.run(root, settings, from_stage=from_stage, force=force, log=typer.echo)
-    except (pipeline.PipelineError, media.ToolError, ValueError, FileNotFoundError) as exc:
+    except (pipeline.PipelineError, media.ToolError, ValueError, OSError) as exc:
         typer.secho(f"error: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
     typer.secho(f"done: {root / 'transcript.md'}", fg=typer.colors.GREEN)
