@@ -53,5 +53,7 @@ class SessionState:
     prompt: str = ""  # jargon / keywords to guide whisper
     stages: dict[str, StageStatus] = field(default_factory=lambda: dict.fromkeys(STAGES, "pending"))
     # (start_s, end_s) wall-clock-relative pause intervals logged by the recorder.
+    # Wall-clock seconds from Start, for reference only. OBS's clock already skips paused time
+    # (spike 1, 2026-12-04), so slide elapsed_s values are video positions: never subtract these.
     pause_intervals: list[tuple[float, float]] = field(default_factory=list)
     finalized: bool = False  # recorder has stopped and closed the recording

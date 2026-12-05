@@ -8,6 +8,7 @@ Status is recorded in session.json after every stage so a crash can resume.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,6 +31,23 @@ from scripts.settings import Settings
 # Warn when the transcript ends this much earlier than the audio (both limits must be exceeded).
 _GAP_WARN_S = 120.0
 _GAP_WARN_RATIO = 0.10
+
+
+_SEGMENT_LINE = re.compile(r"^\[\d{2}:\d{2}:\d{2}\.\d{3} --> ")
+
+
+def _tool_lines(log: Callable[[str], None]) -> Callable[[str], None]:
+    """Pass only transcript segments (live progress) and error lines from ffmpeg/whisper.
+
+    Both tools print hundreds of diagnostic lines per run. Nothing is lost on failure:
+    `run_tool` keeps the full tail of output for the ToolError message independently.
+    """
+
+    def keep(line: str) -> None:
+        if _SEGMENT_LINE.match(line) or "error" in line.lower():
+            log(line)
+
+    return keep
 
 
 class PipelineError(RuntimeError):
@@ -110,7 +128,7 @@ def run(
         results.append(result)
 
     def do_audio() -> StageResult:
-        media.extract_audio(settings, paths.recording_path, paths.audio_wav, log)
+        media.extract_audio(settings, paths.recording_path, paths.audio_wav, _tool_lines(log))
         return StageResult("audio", ran=True, detail=str(paths.audio_wav.name))
 
     def do_transcribe() -> StageResult:
@@ -120,7 +138,7 @@ def run(
             paths.transcript_stem,
             language=state.language or settings.language,
             prompt=state.prompt,
-            on_line=log,
+            on_line=_tool_lines(log),
         )
         try:
             warnings = [*warnings, *_coverage_warnings(settings, paths)]
