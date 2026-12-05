@@ -202,3 +202,21 @@ def test_probe_duration_decodes_utf8(monkeypatch, tmp_path):
     monkeypatch.setattr(media.subprocess, "run", fake_run)
     assert media.probe_duration(replace(SETTINGS), tmp_path / "x.mp4") == 12.5
     assert seen.get("encoding") == "utf-8"
+
+
+# Owner run 2026-12-04: a non-existent video path crashed with a traceback.
+def test_missing_video_is_clean_error(tmp_path):
+    with pytest.raises(ValueError, match="video not found"):
+        session_for_target(tmp_path / "nope" / "Some Webinar.mp4")
+    assert not (tmp_path / "nope").exists()  # nothing created
+
+
+def test_cli_missing_video_no_traceback(tmp_path):
+    from typer.testing import CliRunner
+
+    from scripts.cli import app
+
+    result = CliRunner().invoke(app, ["process", str(tmp_path / "missing.mp4")])
+    assert result.exit_code == 1
+    assert "video not found" in result.output
+    assert result.exception is None or isinstance(result.exception, SystemExit)

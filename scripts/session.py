@@ -189,6 +189,8 @@ def session_for_target(target: Path) -> Path:
         save_session(target, state)
         return target
     if target.suffix.lower() in VIDEO_SUFFIXES:
+        if not target.is_file():
+            raise ValueError(f"video not found: {target}")
         root = target.parent / f"{target.stem}.scribe"
         resolved = str(target.resolve())
         state = new_session(root, target.stem, recording=resolved)
