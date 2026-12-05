@@ -41,7 +41,18 @@ def test_parse_valid(spec, expected):
 
 @pytest.mark.parametrize(
     "spec",
-    ["s", "f9", "", "ctrl+alt", "ctrl+", "ctrl+alt+banana", "ctrl+f25", "ctrl+f0", "ctrl+a+b"],
+    [
+        "s",
+        "f9",
+        "",
+        "ctrl",
+        "ctrl+",
+        "ctrl+alt+shift",
+        "ctrl+alt+banana",
+        "ctrl+f25",
+        "ctrl+f0",
+        "ctrl+a+b",
+    ],
 )
 def test_parse_invalid(spec):
     with pytest.raises(ValueError):  # noqa: PT011
@@ -69,6 +80,35 @@ def test_readable_name():
     assert hotkey.format_hotkey("ctrl+alt+s") == "Ctrl+Alt+S"
     assert hotkey.format_hotkey("control+shift+f24") == "Ctrl+Shift+F24"
     assert hotkey.format_hotkey("win+space") == "Win+Space"
+
+
+def test_two_modifiers_are_a_hotkey():
+    assert parse_hotkey("ctrl+shift") == (MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 0)
+    assert hotkey.format_hotkey("ctrl+shift") == "Ctrl+Shift"
+
+
+def test_modifier_chord_fires_on_a_clean_tap_and_ignores_a_third_key():
+    chord = hotkey.ModifierChord(hold_s=0.2)
+    assert chord.update(True, False, 0.0) is False
+    assert chord.update(False, False, 0.05) is True  # released before a third key
+    assert chord.update(True, False, 1.0) is False
+    assert chord.update(True, True, 1.05) is False  # a letter joined the chord
+    assert chord.update(False, False, 1.10) is False
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="needs Win32")
+def test_two_modifier_listener_starts_and_stops():
+    with HotkeyListener("ctrl+shift", lambda: None) as listener:
+        assert listener.running
+    assert not listener.running
+
+
+def test_modifier_chord_fires_once_when_held():
+    chord = hotkey.ModifierChord(hold_s=0.2)
+    assert chord.update(True, False, 0.0) is False
+    assert chord.update(True, False, 0.2) is True
+    assert chord.update(True, False, 0.4) is False
+    assert chord.update(False, False, 0.5) is False
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="needs Win32 RegisterHotKey")

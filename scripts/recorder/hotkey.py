@@ -22,6 +22,7 @@ from __future__ import annotations
 import logging
 import sys
 import threading
+import time
 from collections.abc import Callable
 from types import TracebackType
 
@@ -73,7 +74,11 @@ def _key_code(name: str) -> int | None:
 
 
 def parse_hotkey(spec: str) -> tuple[int, int]:
-    """Turn "ctrl+alt+s" into (modifiers | MOD_NOREPEAT, virtual-key code)."""
+    """Turn "ctrl+alt+s" into (modifiers | MOD_NOREPEAT, virtual-key code).
+
+    Two modifiers and no other key, such as "ctrl+shift", returns virtual-key 0.
+    Windows RegisterHotKey cannot watch that pair, so the listener polls it instead.
+    """
     mods = 0
     key: int | None = None
     for token in _tokens(spec):
@@ -86,20 +91,71 @@ def parse_hotkey(spec: str) -> tuple[int, int]:
         if key is not None:
             raise ValueError(f"hotkey {spec!r} has more than one non-modifier key")
         key = code
-    if key is None:
-        raise ValueError(f"hotkey {spec!r} has no key")
     if mods == 0:
         raise ValueError(f"hotkey {spec!r} needs a modifier (a bare key would be swallowed)")
+    if key is None:
+        if mods.bit_count() != 2:
+            raise ValueError(f"hotkey {spec!r} needs a key, or exactly two modifiers")
+        return mods | MOD_NOREPEAT, 0
     return mods | MOD_NOREPEAT, key
 
 
 def format_hotkey(spec: str) -> str:
-    """Readable form, e.g. "ctrl+alt+s" -> "Ctrl+Alt+S"."""
+    """Readable form, e.g. "ctrl+alt+s" -> "Ctrl+Alt+S", "ctrl+shift" -> "Ctrl+Shift"."""
     mods, _ = parse_hotkey(spec)
     parts = [label for bit, label in _MOD_LABELS if mods & bit]
-    name = next(t for t in _tokens(spec) if t not in _MODIFIERS)
-    parts.append(name.capitalize() if name == "space" else name.upper())
+    names = [t for t in _tokens(spec) if t not in _MODIFIERS]
+    if names:
+        name = names[0]
+        parts.append(name.capitalize() if name == "space" else name.upper())
     return "+".join(parts)
+
+
+class ModifierChord:
+    """Fire once for a two-key modifier press, and stay quiet when a third key joins.
+
+    A tap fires on release. Holding both keys fires once after `hold_s`, then waits
+    until they are released before it can fire again. A third key during the press
+    cancels it, so Ctrl+Shift+Esc still opens Task Manager without a screenshot.
+    """
+
+    def __init__(self, hold_s: float = 0.18) -> None:
+        self.hold_s = hold_s
+        self._armed_at: float | None = None
+        self._latched = False
+        self._cancelled = False
+
+    def update(self, both: bool, other: bool, now: float) -> bool:
+        if not both:
+            fired = self._armed_at is not None and not self._latched and not self._cancelled
+            self._armed_at = None
+            self._latched = False
+            self._cancelled = False
+            return fired
+        if other:
+            self._cancelled = True
+            return False
+        if self._latched or self._cancelled:
+            return False
+        if self._armed_at is None:
+            self._armed_at = now
+            return False
+        if now - self._armed_at >= self.hold_s:
+            self._latched = True
+            return True
+        return False
+
+
+# Virtual keys that are themselves modifiers. A "third key" is anything else held down.
+_MOD_VKS = {
+    MOD_CONTROL: (0x11,),  # VK_CONTROL, either side
+    MOD_SHIFT: (0x10,),  # VK_SHIFT, either side
+    MOD_ALT: (0x12,),  # VK_MENU, either side
+    MOD_WIN: (0x5B, 0x5C),  # VK_LWIN, VK_RWIN
+}
+_MODIFIER_VKS = frozenset(vk for vks in _MOD_VKS.values() for vk in vks) | {
+    0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5,  # left/right shift, ctrl, alt
+}
 
 
 def available() -> bool:
@@ -115,6 +171,7 @@ class HotkeyListener:
         self._callback = callback
         self._thread: threading.Thread | None = None
         self._ready = threading.Event()
+        self._stop = threading.Event()
         self._error: HotkeyError | None = None
         self._thread_id = 0
 
@@ -128,6 +185,7 @@ class HotkeyListener:
         if self.running:
             return
         self._ready.clear()
+        self._stop.clear()
         self._error = None
         self._thread = threading.Thread(target=self._run, name="snap-hotkey", daemon=True)
         self._thread.start()
@@ -139,10 +197,11 @@ class HotkeyListener:
             raise self._error
 
     def stop(self) -> None:
+        self._stop.set()
         thread = self._thread
         if thread is None:
             return
-        if thread.is_alive() and sys.platform == "win32":
+        if thread.is_alive() and sys.platform == "win32" and self._vk != 0:
             import ctypes
 
             user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -165,6 +224,9 @@ class HotkeyListener:
     def _run(self) -> None:
         """Thread body: register, pump messages, unregister. Same thread throughout."""
         if sys.platform != "win32":
+            return
+        if self._vk == 0:
+            self._run_chord()
             return
         import ctypes
         from ctypes import wintypes
@@ -230,3 +292,38 @@ class HotkeyListener:
                         log.exception("snap hotkey callback failed")
         finally:
             user32.UnregisterHotKey(None, _HOTKEY_ID)
+
+    def _run_chord(self) -> None:
+        """Watch two modifiers. RegisterHotKey accepts the pair and then never reports it."""
+        import ctypes
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.GetAsyncKeyState.argtypes = (ctypes.c_int,)
+        user32.GetAsyncKeyState.restype = ctypes.c_ushort
+        chord = ModifierChord()
+        mask = self._mods & ~MOD_NOREPEAT
+        self._ready.set()
+        while not self._stop.is_set():
+            both, other = _modifier_state(user32.GetAsyncKeyState, mask)
+            if chord.update(both, other, time.monotonic()):
+                try:
+                    self._callback()
+                except Exception:
+                    log.exception("snap hotkey callback failed")
+            self._stop.wait(0.02)
+
+
+def _modifier_state(is_down: Callable[[int], int], mask: int) -> tuple[bool, bool]:
+    """True when every modifier in `mask` is down, and whether some other key is too."""
+
+    def down(vk: int) -> bool:
+        return bool(is_down(vk) & 0x8000)
+
+    both = all(any(down(vk) for vk in vks) for bit, vks in _MOD_VKS.items() if mask & bit)
+    if not both:
+        return False, False
+    other_mod = any(
+        any(down(vk) for vk in vks) for bit, vks in _MOD_VKS.items() if not (mask & bit)
+    )
+    other_key = any(down(vk) for vk in range(1, 255) if vk not in _MODIFIER_VKS)
+    return True, other_mod or other_key
