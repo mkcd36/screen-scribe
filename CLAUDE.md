@@ -13,7 +13,7 @@ Records long-form training webinars on Windows and turns them, 100% locally, int
 
 | | |
 |---|---|
-| Repo | https://github.com/mkcd36/screen-scribe (private, personal account `mkcd36`) |
+| Repo | https://github.com/mkcd36/screen-scribe (public, personal account `mkcd36`) |
 | Design | [`docs/DESIGN-REVIEW.md`](docs/DESIGN-REVIEW.md), the adapted design. [`docs/PRD-original.md`](docs/PRD-original.md) is the input PRD, kept for reference only. |
 | Target PC | Windows 10/11, Ryzen 7 5800, RX 6600 XT 8 GB, **Vulkan only** |
 | Dev machine | macOS; the processing pipeline runs here with whisper.cpp Metal + Homebrew llama-server |
