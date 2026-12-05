@@ -27,10 +27,10 @@
 ### Codify
 | Correction / incident | Root cause | Target | Applied? |
 |---|---|---|---|
-| Full name in LICENSE (user: "use the GitHub ID") | project-scaffold defaults copyright holder to the full name | memory + skill:project-scaffold (default to GitHub handle) | memory yes; skill edit parked: needs owner sign-off, 2026-12-05 |
+| Full name in LICENSE (user: "use the GitHub ID") | project-scaffold defaults copyright holder to the full name | memory + skill:project-scaffold (default to GitHub handle) | yes (memory + skill edit, approved 2026-12-05) |
 | Gmail on 11 public commits | PC git identity unset; GitHub email public | GitHub email private + block CLI pushes; repo-local identity on PC; README step 7 | yes |
 | `gh auth refresh` failed on GH_TOKEN | token exported in shell overrides stored login | memory | yes |
-| OBS password typed at the shell prompt | hidden keyring prompt looks like nothing happened | password rotated, `unset HISTFILE`; skill:secrets hand-off note | rotation yes; skill note parked: needs owner sign-off, 2026-12-05 |
+| OBS password typed at the shell prompt | hidden keyring prompt looks like nothing happened | password rotated, `unset HISTFILE`; skill:secrets hand-off note | yes (rotation + skill note, approved 2026-12-05) |
 
 ## 2026-12-04: scaffold + design review
 
