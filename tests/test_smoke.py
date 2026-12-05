@@ -12,7 +12,7 @@ def test_fixtures_available(tmp_output):
 def test_cli_version():
     result = CliRunner().invoke(app, ["version"])
     assert result.exit_code == 0
-    assert "webinar-scribe" in result.output
+    assert "screen-scribe" in result.output
 
 
 def test_cli_process_reports_missing_recording_cleanly(tmp_path):

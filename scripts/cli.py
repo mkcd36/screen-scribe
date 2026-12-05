@@ -236,7 +236,7 @@ def doctor() -> None:
 @app.command()
 def version() -> None:
     """Print the version."""
-    typer.echo("webinar-scribe 0.1.0")
+    typer.echo("screen-scribe 0.1.0")
 
 
 if __name__ == "__main__":

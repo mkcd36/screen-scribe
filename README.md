@@ -1,6 +1,6 @@
-# WebinarScribe
+# Scribe
 
-WebinarScribe records a long webinar on a Windows PC through OBS Studio, lets you snap slides with one keystroke, and then turns the recording into a transcript and an LLM-ready Markdown file with the slides placed at the right timestamps. Everything runs locally: audio is transcribed by whisper.cpp on the GPU (Vulkan), and nothing is sent to a cloud service. This README takes a fresh Windows 10/11 PC from zero to a first recording. The target machine is a Ryzen 7 5800 with a Radeon RX 6600 XT 8 GB, which means Vulkan only (no CUDA, no ROCm).
+Scribe records a screen or one window on a Windows PC through OBS Studio, lets you snap slides with one keystroke, and then turns the recording into a transcript and an LLM-ready Markdown file with the slides placed at the right timestamps. Everything runs locally: audio is transcribed by whisper.cpp on the GPU (Vulkan), and nothing is sent to a cloud service. This README takes a fresh Windows 10/11 PC from zero to a first recording. The target machine is a Ryzen 7 5800 with a Radeon RX 6600 XT 8 GB, which means Vulkan only (no CUDA, no ROCm).
 
 ## What you get
 
@@ -142,12 +142,12 @@ Why: the repo is private, so Git needs to sign in to GitHub once. Git for Window
 
 ```powershell
 cd $env:USERPROFILE
-git clone https://github.com/mkcd36/webinar-scribe
-cd webinar-scribe
+git clone https://github.com/mkcd36/screen-scribe
+cd screen-scribe
 uv sync
 ```
 
-Check: `uv run scribe version` prints `webinar-scribe 0.1.0`.
+Check: `uv run scribe version` prints `screen-scribe 0.1.0`.
 
 ### 8. Build whisper.cpp with Vulkan
 
@@ -238,7 +238,7 @@ notepad "$env:APPDATA\WebinarScribe\settings.json"
 Check everything so far:
 
 ```powershell
-cd $env:USERPROFILE\webinar-scribe
+cd $env:USERPROFILE\screen-scribe
 uv run scribe doctor
 ```
 
@@ -291,7 +291,7 @@ The page chooses the OBS source. **Whole screen** records that monitor, includin
 The terminal does the same job:
 
 ```powershell
-cd $env:USERPROFILE\webinar-scribe
+cd $env:USERPROFILE\screen-scribe
 uv run scribe record --title "AWS Networking 101" --prompt "VPC, CIDR, Transit Gateway"
 ```
 
@@ -357,7 +357,7 @@ uv run pytest
 ## Layout
 
 ```
-webinar-scribe/
+screen-scribe/
 ├── docs/        Design review, original PRD, session log
 ├── scripts/     Python package (the scribe CLI, pipeline, recorder, Scribe page)
 ├── tests/       Pytest tests + synthetic fixtures
