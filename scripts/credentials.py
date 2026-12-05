@@ -19,8 +19,8 @@ def obs_password() -> str:
     if value:
         return value
     try:
-        import keyring  # pyright: ignore[reportMissingImports]  # optional dependency
-    except ImportError:
+        import keyring
+    except ImportError:  # a stripped-down install; fall back to no password
         return ""
     try:
         return keyring.get_password(OBS_KEYRING_SERVICE, getpass.getuser()) or ""
