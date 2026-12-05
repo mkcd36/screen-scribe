@@ -1,0 +1,48 @@
+# Secrets + credentials
+.env
+.env.local
+*.pem
+*.key
+credentials.json
+token.json
+
+# Media and models (never commit)
+*.mp4
+*.mkv
+*.wav
+*.bin
+*.gguf
+sessions/
+
+# State files
+*.state.json
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.venv/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Logs
+*.log
+logs/
+
+# Real data: fixtures must be synthetic
+tests/fixtures/real/
+
+# Scratch
+tmp/
