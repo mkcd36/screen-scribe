@@ -1,0 +1,6 @@
+- python.svg: Simple Icons 16.39.0, CC0; trademark of its owner
+- obsstudio.svg: Simple Icons 16.39.0, CC0; trademark of its owner
+- ffmpeg.svg: Simple Icons 16.39.0, CC0; trademark of its owner
+- vulkan.svg: Simple Icons 16.39.0, CC0; trademark of its owner
+- markdown.svg: Simple Icons 16.39.0, CC0; trademark of its owner
+- uv.svg: Simple Icons 16.39.0, CC0; trademark of its owner
