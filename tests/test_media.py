@@ -19,6 +19,38 @@ FIXTURE = Path(__file__).parent / "fixtures" / "whisper_sample.json"
 S = Settings(ffmpeg="FF", ffprobe="FP", whisper_cli="WC", whisper_model="M.bin")
 
 
+def test_run_tool_does_not_open_a_console_window(monkeypatch):
+    seen: dict = {}
+
+    class _Stream:
+        def __iter__(self):
+            return iter(["ok\n"])
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    class _Proc:
+        stdout = _Stream()
+
+        def wait(self) -> int:
+            return 0
+
+    def fake_popen(cmd, **kwargs):
+        seen["cmd"] = cmd
+        seen.update(kwargs)
+        return _Proc()
+
+    monkeypatch.setattr(media.subprocess, "Popen", fake_popen)
+    media.run_tool(["whisper-cli"])
+    if sys.platform == "win32":
+        assert seen["creationflags"] & subprocess.CREATE_NO_WINDOW
+    else:
+        assert seen.get("creationflags", 0) == 0
+
+
 def test_run_tool_streams_lines():
     lines: list[str] = []
     code = "import sys; print('a'); print('b', file=sys.stderr)"
@@ -82,11 +114,16 @@ def test_truncate_prompt():
     assert media.truncate_prompt("   ") == ""
 
 
+def test_whisper_cmd_prints_progress():
+    cmd = media.whisper_cmd(S, Path("a.wav"), Path("out/x"), language="en", prompt="")
+    assert "--print-progress" in cmd
+
+
 def test_whisper_cmd_minimal():
     cmd = media.whisper_cmd(S, Path("a.wav"), Path("out/x"), language="en", prompt="")
     assert cmd == [
         "WC", "-m", "M.bin", "-f", "a.wav", "-l", "en", "-of", str(Path("out/x")),
-        "-oj", "-osrt", "-otxt",
+        "-oj", "-osrt", "-otxt", "--print-progress",
     ]  # fmt: skip
 
 

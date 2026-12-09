@@ -34,6 +34,7 @@ _GAP_WARN_RATIO = 0.10
 
 
 _SEGMENT_LINE = re.compile(r"^\[\d{2}:\d{2}:\d{2}\.\d{3} --> ")
+_PROGRESS_LINE = re.compile(r"progress\s*=\s*\d{1,3}\s*%")
 
 
 def _tool_lines(log: Callable[[str], None]) -> Callable[[str], None]:
@@ -44,7 +45,11 @@ def _tool_lines(log: Callable[[str], None]) -> Callable[[str], None]:
     """
 
     def keep(line: str) -> None:
-        if _SEGMENT_LINE.match(line) or "error" in line.lower():
+        if (
+            _SEGMENT_LINE.match(line)
+            or _PROGRESS_LINE.search(line)
+            or "error" in line.lower()
+        ):
             log(line)
 
     return keep

@@ -18,6 +18,8 @@ from scripts.session import replace_with_retry
 from scripts.settings import Settings
 
 _WHISPER_OUTPUTS = (".json", ".srt", ".txt")
+# pythonw has no console. Without this, Windows opens a blank one for whisper-cli.
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 TAIL_LINES = 20
 
@@ -45,6 +47,7 @@ def run_tool(cmd: list[str], on_line: Callable[[str], None] | None = None) -> No
             text=True,
             encoding="utf-8",
             errors="replace",
+            creationflags=_NO_WINDOW,
         )
     except FileNotFoundError as exc:
         name = Path(cmd[0]).name
@@ -126,7 +129,13 @@ def probe_duration(settings: Settings, path: Path) -> float:
     ]
     try:
         proc = subprocess.run(
-            cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False
+            cmd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            creationflags=_NO_WINDOW,
         )
     except FileNotFoundError as exc:
         raise ToolError(
@@ -173,6 +182,7 @@ def whisper_cmd(
         "-oj",
         "-osrt",
         "-otxt",
+        "--print-progress",
     ]
     text = truncate_prompt(prompt)
     if text:

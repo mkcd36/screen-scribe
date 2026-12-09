@@ -16,6 +16,8 @@ import sys
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
 
+from scripts.session import atomic_write_text
+
 
 @dataclass(frozen=True)
 class Settings:
@@ -32,6 +34,7 @@ class Settings:
     obs_port: str = "4455"
     obs_source: str = ""  # source/scene to screenshot; "" = current program scene
     snap_hotkey: str = "ctrl+alt+s"  # global hotkey (Windows) to snap a slide
+    snap_sound: bool = True  # play a click when a screenshot is saved
     remux_to_mp4: bool = True  # after Stop, remux OBS's .mkv to recording.mp4 (stream copy)
 
 
@@ -72,3 +75,23 @@ def load_settings(path: Path | None = None) -> Settings:
         if raw is not None:
             env[name] = _coerce(raw, getattr(settings, name))
     return replace(settings, **env) if env else settings
+
+
+def update_settings(path: Path | None = None, **changes: object) -> Settings:
+    """Write known fields into the settings file and return the loaded result.
+
+    Unknown keys already in the file are kept. Env overrides still win on load.
+    """
+    known = {f.name for f in fields(Settings)}
+    unknown = set(changes) - known
+    if unknown:
+        raise ValueError(f"unknown setting: {', '.join(sorted(unknown))}")
+    path = path or default_settings_path()
+    data: dict = {}
+    if path.is_file():
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            data = loaded
+    data.update(changes)
+    atomic_write_text(path, json.dumps(data, indent=2) + "\n")
+    return load_settings(path)

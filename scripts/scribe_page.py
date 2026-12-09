@@ -13,16 +13,22 @@ from __future__ import annotations
 import argparse
 import atexit
 import contextlib
+import io
 import json
+import math
 import os
+import re
 import secrets
 import socket
+import struct
 import subprocess
 import sys
 import threading
 import traceback
 import urllib.parse
+import wave
 import webbrowser
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -31,17 +37,21 @@ OBS_EXE = Path(r"C:\Program Files\obs-studio\bin\64bit\obs64.exe")
 SCREEN = "Screen"
 WINDOW = "Window Capture"
 METHOD_WGC = 2  # Modern (WGC): the window itself, even when another app covers it
-PRIORITY_EXE = 2  # if the title changes, keep a window from the same app
+PRIORITY_CLASS = 0  # same window type, so Zoom's home window is not substituted
+ZOOM_POLL_S = 2.0
+ZOOM_GONE_POLLS = 8  # window must stay gone for 16s before the recording stops
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+from scripts import media  # noqa: E402
 from scripts.credentials import obs_password  # noqa: E402
 from scripts.pipeline import PipelineError  # noqa: E402
 from scripts.pipeline import run as run_pipeline  # noqa: E402
 from scripts.recorder import RecorderError, hotkey  # noqa: E402
 from scripts.recorder.controller import RecordingSession  # noqa: E402
 from scripts.recorder.obs import connect_obs  # noqa: E402
-from scripts.settings import load_settings, output_base  # noqa: E402
+from scripts.session import SessionPaths, load_session  # noqa: E402
+from scripts.settings import load_settings, output_base, update_settings  # noqa: E402
 
 UI_FILE = Path(__file__).resolve().parent / "scribe_page.html"
 DEFAULT_PORT = 8771
@@ -82,6 +92,29 @@ def monitors_of(client) -> list[dict]:
     return found
 
 
+def fit_transform(width: int, height: int) -> dict:
+    """Place a source in the canvas without leaving it on another monitor's coordinates."""
+    return {
+        "positionX": 0.0,
+        "positionY": 0.0,
+        "boundsType": "OBS_BOUNDS_SCALE_INNER",
+        "boundsWidth": float(width),
+        "boundsHeight": float(height),
+        "boundsAlignment": 0,
+        "cropLeft": 0,
+        "cropTop": 0,
+        "cropRight": 0,
+        "cropBottom": 0,
+    }
+
+
+def fit_item(client, scene: str, item_id: int) -> None:
+    video = client.get_video_settings()
+    client.set_scene_item_transform(
+        scene, item_id, fit_transform(int(video.base_width), int(video.base_height))
+    )
+
+
 def use_whole_screen(client, monitor_id: str = "") -> dict:
     """Show the monitor, and hide Window Capture so a black window cannot cover it."""
     scene = client.get_current_program_scene().current_program_scene_name
@@ -98,6 +131,7 @@ def use_whole_screen(client, monitor_id: str = "") -> dict:
         item_id = _field(item, "sceneItemId")
         if name == SCREEN:
             client.set_scene_item_enabled(scene, item_id, True)
+            fit_item(client, scene, item_id)
         elif kinds.get(name) == "window_capture":
             client.set_scene_item_enabled(scene, item_id, False)
     monitors = monitors_of(client)
@@ -142,7 +176,7 @@ def use_window(client, window_id: str = "") -> dict:
             scene,
             WINDOW,
             "window_capture",
-            {"method": METHOD_WGC, "priority": PRIORITY_EXE, "cursor": True},
+            {"method": METHOD_WGC, "priority": PRIORITY_CLASS, "cursor": True},
             True,
         )
     windows = windows_of(client)
@@ -156,7 +190,7 @@ def use_window(client, window_id: str = "") -> dict:
         raise RuntimeError("Open the app first, then pick its window.")
     client.set_input_settings(
         WINDOW,
-        {"window": chosen, "method": METHOD_WGC, "priority": PRIORITY_EXE, "cursor": True},
+        {"window": chosen, "method": METHOD_WGC, "priority": PRIORITY_CLASS, "cursor": True},
         True,
     )
     for item in client.get_scene_item_list(scene).scene_items:
@@ -164,6 +198,7 @@ def use_window(client, window_id: str = "") -> dict:
         item_id = _field(item, "sceneItemId")
         if name == WINDOW:
             client.set_scene_item_enabled(scene, item_id, True)
+            fit_item(client, scene, item_id)
         elif name == SCREEN or kinds.get(name) == "monitor_capture":
             client.set_scene_item_enabled(scene, item_id, False)
     return {"windows": windows, "window_id": chosen}
@@ -195,6 +230,151 @@ def read_capture(client) -> dict:
     }
 
 
+_SEGMENT_PREFIX = re.compile(r"^\[\d{2}:\d{2}:\d{2}\.\d{3} --> [^\]]+\]\s*")
+_SEGMENT_END = re.compile(
+    r"^\[\d{2}:\d{2}:\d{2}\.\d+\s+-->\s+(\d{2}):(\d{2}):(\d{2})\.\d+"
+)
+_WHISPER_PCT = re.compile(r"progress\s*=\s*(\d{1,3})\s*%")
+
+
+def shutter_wav() -> bytes:
+    """A short camera click: a noise tick plus a fast decay, about 60 ms."""
+    rate = 22050
+    frames = int(rate * 0.06)
+    samples = bytearray()
+    for i in range(frames):
+        t = i / rate
+        env = math.exp(-t * 55)
+        tone = math.sin(2 * math.pi * 1850 * t) * 0.55
+        tone += math.sin(2 * math.pi * 740 * t) * 0.35
+        unit = ((i * 1103515245 + 12345) & 0x7FFFFFFF) / 0x7FFFFFFF
+        noise = (unit * 2 - 1) * (0.5 if t < 0.004 else 0.05)
+        sample = max(-1.0, min(1.0, (tone + noise) * env))
+        samples += struct.pack("<h", int(sample * 32767))
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as clip:
+        clip.setnchannels(1)
+        clip.setsampwidth(2)
+        clip.setframerate(rate)
+        clip.writeframes(samples)
+    return buf.getvalue()
+
+
+_SHUTTER = shutter_wav()
+
+
+def _notify_webinar_ended() -> None:
+    """A system sound, separate from the screenshot click, so the end is audible."""
+    if sys.platform != "win32":
+        return
+    import winsound
+
+    try:
+        winsound.MessageBeep(winsound.MB_ICONASTERISK)
+    except RuntimeError:
+        return
+
+
+def play_shutter() -> None:
+    """Play the screenshot click. Returns immediately. A sound failure does not fail the snap."""
+    if sys.platform != "win32":
+        return
+    import winsound
+
+    try:
+        winsound.PlaySound(
+            _SHUTTER,
+            winsound.SND_MEMORY | winsound.SND_ASYNC | winsound.SND_NODEFAULT,
+        )
+    except RuntimeError:
+        return
+
+
+def is_zoom_meeting(window_id: str) -> bool:
+    """The Zoom desktop app's meeting window. The title may be the webinar name."""
+    class_at = window_id.rfind(":")
+    title_at = window_id.rfind(":", 0, class_at)
+    if title_at < 0 or class_at < 0:
+        return False
+    klass = window_id[title_at + 1 : class_at]
+    exe = window_id[class_at + 1 :]
+    return exe.lower() == "zoom.exe" and klass == "ConfMultiTabContentWndClass"
+
+
+def window_misses(present: bool | None, misses: int) -> tuple[int, bool]:
+    """Count checks where the meeting window is gone. An unreadable list resets the count."""
+    if present is None or present:
+        return 0, False
+    misses += 1
+    return misses, misses >= ZOOM_GONE_POLLS
+
+
+def zoom_ended_copy(title: str) -> tuple[str, str]:
+    name = title.strip() or "this recording"
+    return (
+        f'The Zoom webinar ended, so "{name}" stopped.',
+        "The transcript is being written. You can start a new recording once it is done.",
+    )
+
+
+def progress_line(line: str) -> str:
+    """Drop the whisper timestamp so a status line reads as a sentence."""
+    return _SEGMENT_PREFIX.sub("", line).strip()
+
+
+def status_copy(phase: str, title: str, hotkey: str) -> tuple[str, str]:
+    """Headline and submessage for a phase. The headline stays put while work continues."""
+    name = title.strip() or "this recording"
+    if phase == "recording":
+        return (
+            f'Recording "{name}".',
+            f"Press {hotkey} for a screenshot. Press Stop when you are done.",
+        )
+    if phase == "paused":
+        return (
+            f'"{name}" is paused.',
+            "Press Resume to continue, or Stop to finish and transcribe.",
+        )
+    if phase == "saving":
+        return (
+            f'Saving "{name}".',
+            "Recording has stopped. The transcript starts once the video is saved.",
+        )
+    if phase == "transcribing":
+        return (
+            f'You were recording "{name}". It is now being transcribed.',
+            "You can start a new recording once the transcript is done.",
+        )
+    if phase == "done":
+        return (
+            f'"{name}" is ready.',
+            "The video, screenshots, and transcript are in the folder. "
+            "You can start a new recording.",
+        )
+    return ("", "")
+
+
+def _raise_percent(engine, pct: int) -> None:
+    current = engine.transcribe_pct
+    engine.transcribe_pct = pct if current is None else max(current, pct)
+
+
+def apply_tool_line(engine, line: str) -> None:
+    """Keep the latest spoken line, and move the bar forward from whisper's position."""
+    reported = _WHISPER_PCT.search(line)
+    if reported:
+        _raise_percent(engine, max(0, min(100, int(reported.group(1)))))
+        return
+    end = _SEGMENT_END.match(line)
+    total = engine.transcribe_total_s
+    if end is not None and total:
+        heard = int(end.group(1)) * 3600 + int(end.group(2)) * 60 + int(end.group(3))
+        _raise_percent(engine, max(0, min(99, int(heard / total * 100))))
+    text = progress_line(line)
+    if text:
+        engine.progress = text
+
+
 def apply_capture(client, mode: str, monitor_id: str = "", window_id: str = "") -> dict:
     if mode == "window":
         info = use_window(client, window_id)
@@ -212,10 +392,16 @@ def apply_capture(client, mode: str, monitor_id: str = "", window_id: str = "") 
 class Engine:
     def __init__(self) -> None:
         self.phase = "idle"
+        self.title = ""
         self.message = "Open OBS, then choose the whole screen or one window."
+        self.detail = ""
+        self.progress = ""
+        self.transcribe_pct = None
+        self.transcribe_total_s = None
         self.folder = ""
         self.transcript = ""
         self.snaps = 0
+        self.snap_sound = load_settings().snap_sound
         self.elapsed_s: float | None = None
         self.obs_ok = False
         self.obs_detail = "Not checked yet."
@@ -229,6 +415,8 @@ class Engine:
         self._session: RecordingSession | None = None
         self._listener: hotkey.HotkeyListener | None = None
         self._settings = None
+        self._zoom_watch: threading.Event | None = None
+        self._zoom_misses = 0
 
     def _hotkey_label(self) -> str:
         settings = self._settings or load_settings()
@@ -243,10 +431,15 @@ class Engine:
             return {
                 "app": "webinar",
                 "phase": self.phase,
+                "title": self.title,
                 "message": self.message,
+                "detail": self.detail,
+                "progress": self.progress,
+                "transcribe_pct": self.transcribe_pct,
                 "folder": self.folder,
                 "transcript": self.transcript,
                 "snaps": self.snaps,
+                "snap_sound": self.snap_sound,
                 "elapsed_s": self.elapsed_s,
                 "obs": self.obs_ok,
                 "obs_detail": self.obs_detail,
@@ -343,7 +536,13 @@ class Engine:
             self.windows = info["windows"]
             self.window_id = info["window_id"]
             self.obs_ok = True
-            if info["mode"] == "window":
+            if info["mode"] == "window" and is_zoom_meeting(info["window_id"]):
+                self.message = (
+                    "That Zoom webinar is selected. Other apps can cover it "
+                    "and stay out of the video. If its window closes, "
+                    "Scribe stops the recording."
+                )
+            elif info["mode"] == "window":
                 self.message = (
                     "That window is selected. Other apps can cover it "
                     "and will stay out of the video. Leave the window open."
@@ -370,7 +569,8 @@ class Engine:
             recorder = None
             try:
                 recorder = connect_obs(settings, obs_password())
-                apply_capture(recorder._client, mode, monitor_id, window_id)
+                info = apply_capture(recorder._client, mode, monitor_id, window_id)
+                recorder.source = WINDOW if info["mode"] == "window" else SCREEN
                 session = RecordingSession(recorder, settings)
                 root = session.start(title, language=settings.language)
             except (RecorderError, OSError, ValueError, RuntimeError) as exc:
@@ -379,14 +579,22 @@ class Engine:
                 raise RuntimeError(str(exc)) from exc
             self._recorder = recorder
             self._session = session
+            self.title = title
             self.folder = str(root)
             self.transcript = ""
             self.snaps = 0
             self.elapsed_s = 0.0
+            self.progress = ""
             self.phase = "recording"
             self.obs_ok = True
             self.obs_detail = "Recording."
-            self.message = f"Recording. Press {self._hotkey_label()} for a screenshot."
+            self.message, self.detail = status_copy("recording", title, self._hotkey_label())
+            if is_zoom_meeting(info["window_id"]):
+                self.detail = (
+                    f"Press {self._hotkey_label()} for a screenshot. "
+                    "If the Zoom window closes, Scribe stops the recording."
+                )
+                self._watch_zoom_window()
             self._listen()
         return self.view()
 
@@ -398,9 +606,49 @@ class Engine:
             listener.start()
         except (hotkey.HotkeyError, ValueError) as exc:
             self._listener = None
-            self.message = f"Hotkey unavailable ({exc}). Use the Screenshot button."
+            self.detail = f"Hotkey unavailable ({exc}). Use the Screenshot button."
             return
         self._listener = listener
+
+    def _watch_zoom_window(self) -> None:
+        self._zoom_misses = 0
+        self._zoom_watch = threading.Event()
+        threading.Thread(target=self._zoom_loop, name="scribe-zoom", daemon=True).start()
+
+    def _stop_zoom_watch(self) -> None:
+        watch, self._zoom_watch = self._zoom_watch, None
+        if watch is not None:
+            watch.set()
+
+    def _zoom_loop(self) -> None:
+        watch = self._zoom_watch
+        while watch is not None and not watch.wait(ZOOM_POLL_S):
+            with _LOCK:
+                if self.phase not in {"recording", "paused"} or not is_zoom_meeting(self.window_id):
+                    return
+                present = self._zoom_window_present()
+                self._zoom_misses, ended = window_misses(present, self._zoom_misses)
+            if ended:
+                try:
+                    self.stop(reason="zoom")
+                except RuntimeError:
+                    return
+                _notify_webinar_ended()
+                return
+
+    def _zoom_window_present(self) -> bool | None:
+        """True when the chosen Zoom window is open. None when the list cannot be trusted."""
+        client = self._client()
+        if client is None:
+            return None
+        try:
+            ids = [item["id"] for item in windows_of(client)]
+        except Exception:
+            log(traceback.format_exc())
+            return None
+        if not ids:
+            return None
+        return self.window_id in ids
 
     def _unlisten(self) -> None:
         listener, self._listener = self._listener, None
@@ -418,7 +666,18 @@ class Engine:
                 self.message = str(exc)
                 raise RuntimeError(str(exc)) from exc
             self.snaps += 1
-            self.message = f"Saved screenshot {bookmark.index}."
+            self.detail = f"Saved screenshot {bookmark.index}."
+            sound = self.snap_sound
+        if sound:
+            play_shutter()
+        return self.view()
+
+    def set_snap_sound(self, enabled: bool) -> dict:
+        settings = update_settings(snap_sound=bool(enabled))
+        with _LOCK:
+            self.snap_sound = settings.snap_sound
+            if self._settings is not None:
+                self._settings = replace(self._settings, snap_sound=settings.snap_sound)
         return self.view()
 
     def pause(self) -> dict:
@@ -432,17 +691,19 @@ class Engine:
                 self.message = str(exc)
                 raise RuntimeError(str(exc)) from exc
             self.phase = "paused" if paused else "recording"
-            self.message = "Paused." if paused else "Resumed."
+            self.message, self.detail = status_copy(self.phase, self.title, self._hotkey_label())
         return self.view()
 
-    def stop(self) -> dict:
+    def stop(self, reason: str = "") -> dict:
+        self._stop_zoom_watch()
         with _LOCK:
             session = self._session
             if session is None or self.phase not in {"recording", "paused"}:
                 raise RuntimeError("Nothing is recording.")
             root = session.root
             self.phase = "saving"
-            self.message = "Saving the recording…"
+            self.progress = ""
+            self.message, self.detail = status_copy("saving", self.title, self._hotkey_label())
         self._unlisten()
         with _LOCK:
             try:
@@ -450,12 +711,20 @@ class Engine:
             except (RecorderError, OSError, ValueError) as exc:
                 self.phase = "error"
                 self.message = str(exc)
+                self.detail = ""
+                self.progress = ""
                 self._release()
                 raise RuntimeError(str(exc)) from exc
             self._release()
             self.folder = str(root)
             self.phase = "transcribing"
-            self.message = "Writing the transcript. Leave this page open."
+            self.transcribe_pct = 0
+            if reason == "zoom":
+                self.message, self.detail = zoom_ended_copy(self.title)
+            else:
+                self.message, self.detail = status_copy(
+                    "transcribing", self.title, self._hotkey_label()
+                )
         threading.Thread(
             target=self._transcribe, args=(root,), name="scribe-process", daemon=False
         ).start()
@@ -463,10 +732,18 @@ class Engine:
 
     def _transcribe(self, root: Path) -> None:
         settings = load_settings()
+        try:
+            state = load_session(root)
+            video = SessionPaths.from_state(root, state).recording_path
+            total = media.probe_duration(settings, video)
+        except (OSError, ValueError, media.ToolError):
+            total = None
+        with _LOCK:
+            self.transcribe_total_s = total
 
         def note(line: str) -> None:
             with _LOCK:
-                self.message = line
+                apply_tool_line(self, line)
 
         try:
             run_pipeline(root, settings, log=note)
@@ -474,13 +751,18 @@ class Engine:
             with _LOCK:
                 self.phase = "error"
                 self.message = str(exc)
+                self.detail = ""
+                self.progress = ""
+                self.transcribe_pct = None
             return
         transcript = root / "transcript.md"
         with _LOCK:
             self.phase = "done"
+            self.progress = ""
+            self.transcribe_pct = None
             self.transcript = str(transcript) if transcript.is_file() else ""
             self.folder = str(root)
-            self.message = "Done. The video, screenshots, and transcript are in the folder."
+            self.message, self.detail = status_copy("done", self.title, self._hotkey_label())
 
     def _release(self) -> None:
         recorder, self._recorder = self._recorder, None
@@ -489,6 +771,7 @@ class Engine:
             recorder.close()
 
     def shutdown(self) -> None:
+        self._stop_zoom_watch()
         with _LOCK:
             session = self._session
             active = session is not None and self.phase in {"recording", "paused"}
@@ -636,6 +919,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, ENGINE.start(str(body.get("title") or "")))
             if path == "/api/snap":
                 return self._json(200, ENGINE.snap())
+            if path == "/api/sound":
+                enabled = body.get("enabled")
+                if not isinstance(enabled, bool):
+                    raise ValueError("Choose whether the screenshot sound is on.")
+                return self._json(200, ENGINE.set_snap_sound(enabled))
             if path == "/api/pause":
                 return self._json(200, ENGINE.pause())
             if path == "/api/stop":

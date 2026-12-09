@@ -24,6 +24,8 @@ ol{margin:0 0 16px; padding-left:18px; color:var(--text-2)}
 ol li{margin:4px 0}
 label{display:block; font-size:12px; color:var(--muted); margin:12px 0 4px}
 input, select{width:100%; height:36px; border:1px solid var(--border-strong); border-radius:6px; padding:0 10px; font:inherit; background:#fff}
+.sound{display:flex; align-items:center; gap:8px; margin-top:12px; color:var(--text-2); font-size:13px; cursor:pointer}
+.sound input{width:16px; height:16px; margin:0; padding:0}
 .row{display:flex; flex-wrap:wrap; gap:8px; margin-top:14px}
 button{border:1px solid var(--border-strong); background:#fff; border-radius:6px; height:34px; padding:0 12px; font:inherit; cursor:pointer}
 button:hover:not(:disabled){background:#F9FAFB}
@@ -34,6 +36,12 @@ button:disabled{opacity:.45; cursor:not-allowed}
 .status{margin-top:16px; padding:10px 12px; border-radius:8px; background:var(--accent-soft); color:var(--text)}
 .status.bad{background:var(--amber-soft)}
 .status.good{background:var(--green-soft)}
+.status .detail{margin-top:4px; color:var(--text-2)}
+.status .progress{margin-top:6px; color:var(--muted); font-size:12px}
+.meter{display:flex; align-items:center; gap:10px; margin-top:10px}
+.bar{flex:1; height:10px; border-radius:99px; background:rgba(17,24,39,.12); overflow:hidden}
+.bar > div{height:100%; width:0; background:var(--accent)}
+.bar-label{min-width:3.2em; font-weight:650; font-variant-numeric:tabular-nums; text-align:right}
 .meta{margin-top:8px; color:var(--muted); font-size:12px}
 </style>
 </head>
@@ -65,7 +73,7 @@ button:disabled{opacity:.45; cursor:not-allowed}
       <li>Open OBS and leave it open. Choose the whole screen, or one window such as Zoom. A window keeps recording that app when other windows cover it.</li>
       <li>Type a title and press Start. Do not press Record inside OBS.</li>
       <li>Press <b id="hotkey">Ctrl+Shift</b> when you want a screenshot.</li>
-      <li>Press Stop. The folder then holds the video, the screenshots, and the transcript.</li>
+      <li>Press Stop. Scribe saves the video, then writes the transcript. Start comes back when that finishes.</li>
     </ol>
     <label for="title">Title</label>
     <input id="title" type="text" placeholder="Zoom lesson" autocomplete="off">
@@ -84,7 +92,21 @@ button:disabled{opacity:.45; cursor:not-allowed}
       <button id="stop" class="stop" type="button">Stop</button>
       <button id="folder" type="button">Open folder</button>
     </div>
-    <div id="status" class="status">Checking OBS…</div>
+    <label class="sound" for="sound" title="Play a click when a screenshot is saved">
+      <input id="sound" type="checkbox" checked>
+      Screenshot sound
+    </label>
+    <div id="status" class="status">
+      <div id="statusMain">Checking OBS…</div>
+      <div id="statusDetail" class="detail" hidden></div>
+      <div id="meter" class="meter" hidden>
+        <div id="bar" class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="barFill"></div>
+        </div>
+        <div id="barLabel" class="bar-label">0%</div>
+      </div>
+      <div id="statusProgress" class="progress" hidden></div>
+    </div>
     <div id="meta" class="meta"></div>
   </section>
 </main>
@@ -129,8 +151,28 @@ function fillSelect(sel, items, selected) {
 
 function show(data) {
   $("hotkey").textContent = data.hotkey || "Ctrl+Shift";
+  if (document.activeElement !== $("sound") && typeof data.snap_sound === "boolean") {
+    $("sound").checked = data.snap_sound;
+  }
   const box = $("status");
-  box.textContent = data.message || data.obs_detail || "";
+  $("statusMain").textContent = data.message || data.obs_detail || "";
+  const detail = $("statusDetail");
+  detail.textContent = data.detail || "";
+  detail.hidden = !data.detail;
+  const progress = $("statusProgress");
+  const latest = data.phase === "transcribing" && data.progress ? data.progress : "";
+  progress.textContent = latest ? "Latest: " + latest : "";
+  progress.hidden = !latest;
+  const meter = $("meter");
+  if (data.phase !== "transcribing") {
+    meter.hidden = true;
+  } else {
+    const shown = Math.max(0, Math.min(100, typeof data.transcribe_pct === "number" ? data.transcribe_pct : 0));
+    meter.hidden = false;
+    $("bar").setAttribute("aria-valuenow", String(shown));
+    $("barFill").style.width = shown + "%";
+    $("barLabel").textContent = shown + "%";
+  }
   box.className = "status" + (data.obs ? (data.phase === "error" ? " bad" : " good") : " bad");
   const live = data.phase === "recording" || data.phase === "paused";
   const busy = live || data.phase === "saving" || data.phase === "transcribing";
@@ -138,6 +180,9 @@ function show(data) {
   $("mode").disabled = busy;
   $("target").disabled = busy;
   $("start").disabled = busy || !data.obs;
+  $("start").title = (data.phase === "saving" || data.phase === "transcribing")
+    ? "Available once the transcript is done."
+    : "";
   $("snap").disabled = !live;
   $("pause").disabled = !live;
   $("pause").textContent = data.phase === "paused" ? "Resume" : "Pause";
@@ -158,14 +203,22 @@ function show(data) {
   $("meta").textContent = bits.join(" · ");
 }
 
+function showError(message) {
+  $("statusMain").textContent = message;
+  $("statusDetail").hidden = true;
+  $("statusProgress").hidden = true;
+  $("meter").hidden = true;
+  $("status").className = "status bad";
+}
+
 async function refresh() {
   try { show(await api("/api/status")); }
-  catch (err) { $("status").textContent = err.message; $("status").className = "status bad"; }
+  catch (err) { showError(err.message); }
 }
 
 async function act(path, body) {
   try { show(await api(path, body || {})); }
-  catch (err) { $("status").textContent = err.message; $("status").className = "status bad"; }
+  catch (err) { showError(err.message); }
 }
 
 function captureBody() {
@@ -177,6 +230,7 @@ function captureBody() {
 $("openObs").onclick = () => act("/api/open-obs");
 $("start").onclick = () => act("/api/start", {title: $("title").value});
 $("snap").onclick = () => act("/api/snap");
+$("sound").onchange = () => act("/api/sound", {enabled: $("sound").checked});
 $("pause").onclick = () => act("/api/pause");
 $("stop").onclick = () => act("/api/stop");
 $("folder").onclick = () => act("/api/open-folder");

@@ -18,6 +18,14 @@ from scripts.settings import Settings
 FIXTURE = Path(__file__).parent / "fixtures" / "whisper_sample.json"
 
 
+def test_tool_lines_keep_whisper_progress():
+    kept: list[str] = []
+    keep = pipeline._tool_lines(kept.append)
+    keep("whisper_print_progress_callback: progress =  15%")
+    keep("frame=1 fps=0.0")
+    assert kept == ["whisper_print_progress_callback: progress =  15%"]
+
+
 class FakeTools:
     def __init__(self, duration: float = 30.0) -> None:
         self.calls: list[str] = []
