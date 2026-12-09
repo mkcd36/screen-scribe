@@ -41,11 +41,13 @@
 <text x="334" y="433" font-size="15" font-weight="700" fill="#202124">Snap hotkey</text>
 <text x="334" y="454" font-size="13" fill="#5f6368">Ctrl+Alt+S default;</text>
 <text x="334" y="472" font-size="13" fill="#5f6368">global, Windows only</text>
-<rect x="282" y="520" width="200" height="80" rx="8" fill="#ffffff" stroke="#dadce0" stroke-width="1" filter="url(#lift)"/>
+<rect x="282" y="520" width="200" height="98" rx="8" fill="#ffffff" stroke="#dadce0" stroke-width="1" filter="url(#lift)"/>
 <svg x="296" y="536" width="26" height="26" viewBox="0 0 24 24"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5" fill="none" stroke="#4285F4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.5 4.5l-3 15" stroke="#669DF6" stroke-width="2.2" stroke-linecap="round"/></svg>
 <text x="334" y="553" font-size="15" font-weight="700" fill="#202124">scribe record</text>
-<text x="334" y="574" font-size="13" fill="#5f6368">terminal keys: Enter,</text>
-<text x="334" y="592" font-size="13" fill="#5f6368">p pauses, q stops</text>
+<text x="334" y="574" font-size="13" fill="#5f6368">terminal keys:</text>
+<text x="334" y="592" font-size="13" fill="#5f6368">Enter, p pauses,</text>
+<text x="334" y="610" font-size="13" fill="#5f6368">q stops</text>
+<image x="454" y="592" width="16" height="16" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMzc3NkFCIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMTEuODU4IDBjLS45NzguMDA1LTEuOTEzLjA4OC0yLjczNi4yMzRDNi43LjY2MiA2LjI2IDEuNTU4IDYuMjYgMy4yMXYyLjE4Mmg1LjcyNXYuNzI3SDQuMTExYy0xLjY2NCAwLTMuMTIxIDEtMy41NzcgMi45MDMtLjUyNiAyLjE4MS0uNTQ5IDMuNTQyIDAgNS44Mi40MDcgMS42OTQgMS4zNzkgMi45MDIgMy4wNDMgMi45MDJoMS45Njl2LTIuNjE2YzAtMS44OSAxLjYzNS0zLjU1NyAzLjU3Ni0zLjU1N2g1LjcyYzEuNTkxIDAgMi44NjItMS4zMSAyLjg2Mi0yLjkxdi01LjQ1YzAtMS41NTMtMS4zMDktMi43MTgtMi44NjMtMi45NzdBMTggMTggMCAwIDAgMTEuODU4IDBNOC43NjIgMS43NTVjLjU5MSAwIDEuMDc0LjQ5MSAxLjA3NCAxLjA5NSAwIC42MDEtLjQ4MyAxLjA4Ny0xLjA3NCAxLjA4N0ExLjA4IDEuMDggMCAwIDEgNy42ODggMi44NWMwLS42MDQuNDgtMS4wOTUgMS4wNzQtMS4wOTVtOS42NTYgNC4zNjR2Mi41NDNjMCAxLjk3MS0xLjY3MSAzLjYzLTMuNTc3IDMuNjNIOS4xMjJjLTEuNTY2IDAtMi44NjIgMS4zNC0yLjg2MiAyLjkxdjUuNDUyYzAgMS41NTEgMS4zNDkgMi40NjQgMi44NjIgMi45MSAxLjgxMy41MzIgMy41NS42MjggNS43MiAwIDEuNDQtLjQxOCAyLjg2Mi0xLjI1OCAyLjg2Mi0yLjkxVjE4LjQ3aC01LjcxOXYtLjcyN2g4LjU4MmMxLjY2NCAwIDIuMjg0LTEuMTYgMi44NjItMi45MDMuNTk4LTEuNzkzLjU3My0zLjUxOCAwLTUuODE5LS40MS0xLjY1Ni0xLjE5Ni0yLjkwMy0yLjg2Mi0yLjkwM3ptLTMuMjE2IDEzLjgwN2ExLjA4IDEuMDggMCAwIDEgMS4wNzQgMS4wODhjMCAuNjA0LS40OCAxLjA5NC0xLjA3NCAxLjA5NC0uNTkyIDAtMS4wNzUtLjQ5LTEuMDc1LTEuMDk0IDAtLjYwMS40ODMtMS4wODggMS4wNzUtMS4wODgiLz48L3N2Zz4="/>
 <rect x="550" y="280" width="210" height="80" rx="8" fill="#ffffff" stroke="#dadce0" stroke-width="1" filter="url(#lift)"/>
 <svg x="564" y="296" width="26" height="26" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2" fill="#F38020"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" fill="none" stroke="#F38020" stroke-width="2.4"/><circle cx="12" cy="15.5" r="1.6" fill="#fff"/></svg>
 <text x="602" y="313" font-size="15" font-weight="700" fill="#202124">Settings</text>
@@ -68,22 +70,26 @@
 <text x="944" y="454" font-size="13" fill="#5f6368">local port 4455,</text>
 <text x="944" y="472" font-size="13" fill="#5f6368">password needed</text>
 <image x="1064" y="454" width="16" height="16" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMzAyRTMxIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMTIsMjRDNS4zODMsMjQsMCwxOC42MTcsMCwxMlM1LjM4MywwLDEyLDBzMTIsNS4zODMsMTIsMTJTMTguNjE3LDI0LDEyLDI0eiBNMTIsMS4xMDkgQzUuOTk1LDEuMTA5LDEuMTEsNS45OTUsMS4xMSwxMkMxLjExLDE4LjAwNSw1Ljk5NSwyMi44OSwxMiwyMi44OVMyMi44OSwxOC4wMDUsMjIuODksMTJDMjIuODksNS45OTUsMTguMDA1LDEuMTA5LDEyLDEuMTA5eiBNNi4xODIsNS45OWMwLjM1Mi0xLjY5OCwxLjUwMy0zLjIyOSwzLjA1LTMuOTk2Yy0wLjI2OSwwLjI3My0wLjU5NSwwLjQ4My0wLjg0NCwwLjc4Yy0xLjAyLDEuMS0xLjQ4LDIuNjkyLTEuMTk5LDQuMTU2IGMwLjM1NSwyLjIzNSwyLjQ1NSw0LjA2LDQuNzMyLDQuMDI4YzEuNzY1LDAuMDc5LDMuNDg1LTAuOTM3LDQuMzQ4LTIuNDY4YzEuODQ4LDAuMDYzLDMuNjQ1LDEuMDE3LDQuNywyLjU0OCBjMC41NCwwLjc5OSwwLjk2MiwxLjczNiwwLjk5MSwyLjcxMWMtMC4zNDItMS4yOTUtMS4yMDItMi40NDYtMi4zNzUtMy4wOTVjLTEuMTM1LTAuNjM5LTIuNTI5LTAuODAyLTMuNzcyLTAuNDI1IGMtMS41NiwwLjQ0OC0yLjg0OSwxLjcyMy0zLjI5MywzLjI5M2MtMC4zNzcsMS4yNS0wLjIxNiwyLjYyOCwwLjM3NywzLjc3MmMtMC44MjUsMS40MjktMi4zMTUsMi40NDktMy45MzIsMi43NTYgYy0xLjI0NCwwLjI2MS0yLjU1MSwwLjA1OS0zLjcwOS0wLjQ2NGMxLjAzNiwwLjMwMiwyLjE2MSwwLjM1NSwzLjE5MS0wLjAxMWMxLjM4MS0wLjQ1NywyLjUyMi0xLjU2NywzLjAyNC0yLjkzNSBjMC41NTYtMS40OSwwLjM0NS0zLjI2MS0wLjU5MS00LjU0Yy0wLjctMS4wMDctMS44MDMtMS43MTctMy4wMDItMS45NjljLTAuMzgtMC4wNjgtMC43NjQtMC4wOTgtMS4xNDgtMC4xMzQgYy0wLjYxMS0xLjIzMS0wLjgzNC0yLjY2LTAuNTI4LTMuOTk2TDYuMTgyLDUuOTl6Ii8+PC9zdmc+"/>
-<rect x="1192" y="280" width="210" height="80" rx="8" fill="#ffffff" stroke="#dadce0" stroke-width="1" filter="url(#lift)"/>
+<rect x="1192" y="280" width="210" height="98" rx="8" fill="#ffffff" stroke="#dadce0" stroke-width="1" filter="url(#lift)"/>
 <svg x="1206" y="296" width="26" height="26" viewBox="0 0 24 24"><rect x="4.5" y="5" width="15" height="10.5" rx="1.2" fill="none" stroke="#202124" stroke-width="2"/><path d="M2 18.5h20" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/></svg>
 <text x="1244" y="313" font-size="15" font-weight="700" fill="#202124">Capture source</text>
-<text x="1244" y="334" font-size="13" fill="#5f6368">whole screen, or one</text>
-<text x="1244" y="352" font-size="13" fill="#5f6368">window; desktop audio</text>
+<text x="1244" y="334" font-size="13" fill="#5f6368">whole screen or one</text>
+<text x="1244" y="352" font-size="13" fill="#5f6368">window, plus</text>
+<text x="1244" y="370" font-size="13" fill="#5f6368">desktop audio</text>
+<image x="1374" y="352" width="16" height="16" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMzAyRTMxIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMTIsMjRDNS4zODMsMjQsMCwxOC42MTcsMCwxMlM1LjM4MywwLDEyLDBzMTIsNS4zODMsMTIsMTJTMTguNjE3LDI0LDEyLDI0eiBNMTIsMS4xMDkgQzUuOTk1LDEuMTA5LDEuMTEsNS45OTUsMS4xMSwxMkMxLjExLDE4LjAwNSw1Ljk5NSwyMi44OSwxMiwyMi44OVMyMi44OSwxOC4wMDUsMjIuODksMTJDMjIuODksNS45OTUsMTguMDA1LDEuMTA5LDEyLDEuMTA5eiBNNi4xODIsNS45OWMwLjM1Mi0xLjY5OCwxLjUwMy0zLjIyOSwzLjA1LTMuOTk2Yy0wLjI2OSwwLjI3My0wLjU5NSwwLjQ4My0wLjg0NCwwLjc4Yy0xLjAyLDEuMS0xLjQ4LDIuNjkyLTEuMTk5LDQuMTU2IGMwLjM1NSwyLjIzNSwyLjQ1NSw0LjA2LDQuNzMyLDQuMDI4YzEuNzY1LDAuMDc5LDMuNDg1LTAuOTM3LDQuMzQ4LTIuNDY4YzEuODQ4LDAuMDYzLDMuNjQ1LDEuMDE3LDQuNywyLjU0OCBjMC41NCwwLjc5OSwwLjk2MiwxLjczNiwwLjk5MSwyLjcxMWMtMC4zNDItMS4yOTUtMS4yMDItMi40NDYtMi4zNzUtMy4wOTVjLTEuMTM1LTAuNjM5LTIuNTI5LTAuODAyLTMuNzcyLTAuNDI1IGMtMS41NiwwLjQ0OC0yLjg0OSwxLjcyMy0zLjI5MywzLjI5M2MtMC4zNzcsMS4yNS0wLjIxNiwyLjYyOCwwLjM3NywzLjc3MmMtMC44MjUsMS40MjktMi4zMTUsMi40NDktMy45MzIsMi43NTYgYy0xLjI0NCwwLjI2MS0yLjU1MSwwLjA1OS0zLjcwOS0wLjQ2NGMxLjAzNiwwLjMwMiwyLjE2MSwwLjM1NSwzLjE5MS0wLjAxMWMxLjM4MS0wLjQ1NywyLjUyMi0xLjU2NywzLjAyNC0yLjkzNSBjMC41NTYtMS40OSwwLjM0NS0zLjI2MS0wLjU5MS00LjU0Yy0wLjctMS4wMDctMS44MDMtMS43MTctMy4wMDItMS45NjljLTAuMzgtMC4wNjgtMC43NjQtMC4wOTgtMS4xNDgtMC4xMzQgYy0wLjYxMS0xLjIzMS0wLjgzNC0yLjY2LTAuNTI4LTMuOTk2TDYuMTgyLDUuOTl6Ii8+PC9zdmc+"/>
 <rect x="1192" y="400" width="210" height="80" rx="8" fill="#ffffff" stroke="#dadce0" stroke-width="1" filter="url(#lift)"/>
 <svg x="1206" y="416" width="26" height="26" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.2" fill="#4285F4"/><path d="M4 11a9 9 0 0 1 9 9" fill="none" stroke="#669DF6" stroke-width="2.4" stroke-linecap="round"/><path d="M4 4a16 16 0 0 1 16 16" fill="none" stroke="#4285F4" stroke-width="2.4" stroke-linecap="round"/></svg>
 <text x="1244" y="433" font-size="15" font-weight="700" fill="#202124">Recording output</text>
 <text x="1244" y="454" font-size="13" fill="#5f6368">video and audio as</text>
 <text x="1244" y="472" font-size="13" fill="#5f6368">one .mkv file</text>
 <image x="1374" y="454" width="16" height="16" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMzAyRTMxIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMTIsMjRDNS4zODMsMjQsMCwxOC42MTcsMCwxMlM1LjM4MywwLDEyLDBzMTIsNS4zODMsMTIsMTJTMTguNjE3LDI0LDEyLDI0eiBNMTIsMS4xMDkgQzUuOTk1LDEuMTA5LDEuMTEsNS45OTUsMS4xMSwxMkMxLjExLDE4LjAwNSw1Ljk5NSwyMi44OSwxMiwyMi44OVMyMi44OSwxOC4wMDUsMjIuODksMTJDMjIuODksNS45OTUsMTguMDA1LDEuMTA5LDEyLDEuMTA5eiBNNi4xODIsNS45OWMwLjM1Mi0xLjY5OCwxLjUwMy0zLjIyOSwzLjA1LTMuOTk2Yy0wLjI2OSwwLjI3My0wLjU5NSwwLjQ4My0wLjg0NCwwLjc4Yy0xLjAyLDEuMS0xLjQ4LDIuNjkyLTEuMTk5LDQuMTU2IGMwLjM1NSwyLjIzNSwyLjQ1NSw0LjA2LDQuNzMyLDQuMDI4YzEuNzY1LDAuMDc5LDMuNDg1LTAuOTM3LDQuMzQ4LTIuNDY4YzEuODQ4LDAuMDYzLDMuNjQ1LDEuMDE3LDQuNywyLjU0OCBjMC41NCwwLjc5OSwwLjk2MiwxLjczNiwwLjk5MSwyLjcxMWMtMC4zNDItMS4yOTUtMS4yMDItMi40NDYtMi4zNzUtMy4wOTVjLTEuMTM1LTAuNjM5LTIuNTI5LTAuODAyLTMuNzcyLTAuNDI1IGMtMS41NiwwLjQ0OC0yLjg0OSwxLjcyMy0zLjI5MywzLjI5M2MtMC4zNzcsMS4yNS0wLjIxNiwyLjYyOCwwLjM3NywzLjc3MmMtMC44MjUsMS40MjktMi4zMTUsMi40NDktMy45MzIsMi43NTYgYy0xLjI0NCwwLjI2MS0yLjU1MSwwLjA1OS0zLjcwOS0wLjQ2NGMxLjAzNiwwLjMwMiwyLjE2MSwwLjM1NSwzLjE5MS0wLjAxMWMxLjM4MS0wLjQ1NywyLjUyMi0xLjU2NywzLjAyNC0yLjkzNSBjMC41NTYtMS40OSwwLjM0NS0zLjI2MS0wLjU5MS00LjU0Yy0wLjctMS4wMDctMS44MDMtMS43MTctMy4wMDItMS45NjljLTAuMzgtMC4wNjgtMC43NjQtMC4wOTgtMS4xNDgtMC4xMzQgYy0wLjYxMS0xLjIzMS0wLjgzNC0yLjY2LTAuNTI4LTMuOTk2TDYuMTgyLDUuOTl6Ii8+PC9zdmc+"/>
-<rect x="1192" y="520" width="210" height="80" rx="8" fill="#ffffff" stroke="#dadce0" stroke-width="1" filter="url(#lift)"/>
+<rect x="1192" y="520" width="210" height="98" rx="8" fill="#ffffff" stroke="#dadce0" stroke-width="1" filter="url(#lift)"/>
 <svg x="1206" y="536" width="26" height="26" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="#4285F4" stroke-width="2.5"/><path d="M15 15l5.5 5.5" stroke="#669DF6" stroke-width="2.8" stroke-linecap="round"/></svg>
 <text x="1244" y="553" font-size="15" font-weight="700" fill="#202124">Screenshot</text>
-<text x="1244" y="574" font-size="13" fill="#5f6368">full-size PNG of the</text>
-<text x="1244" y="592" font-size="13" fill="#5f6368">chosen source</text>
+<text x="1244" y="574" font-size="13" fill="#5f6368">full-size PNG of</text>
+<text x="1244" y="592" font-size="13" fill="#5f6368">the chosen</text>
+<text x="1244" y="610" font-size="13" fill="#5f6368">source</text>
+<image x="1374" y="592" width="16" height="16" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMzAyRTMxIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMTIsMjRDNS4zODMsMjQsMCwxOC42MTcsMCwxMlM1LjM4MywwLDEyLDBzMTIsNS4zODMsMTIsMTJTMTguNjE3LDI0LDEyLDI0eiBNMTIsMS4xMDkgQzUuOTk1LDEuMTA5LDEuMTEsNS45OTUsMS4xMSwxMkMxLjExLDE4LjAwNSw1Ljk5NSwyMi44OSwxMiwyMi44OVMyMi44OSwxOC4wMDUsMjIuODksMTJDMjIuODksNS45OTUsMTguMDA1LDEuMTA5LDEyLDEuMTA5eiBNNi4xODIsNS45OWMwLjM1Mi0xLjY5OCwxLjUwMy0zLjIyOSwzLjA1LTMuOTk2Yy0wLjI2OSwwLjI3My0wLjU5NSwwLjQ4My0wLjg0NCwwLjc4Yy0xLjAyLDEuMS0xLjQ4LDIuNjkyLTEuMTk5LDQuMTU2IGMwLjM1NSwyLjIzNSwyLjQ1NSw0LjA2LDQuNzMyLDQuMDI4YzEuNzY1LDAuMDc5LDMuNDg1LTAuOTM3LDQuMzQ4LTIuNDY4YzEuODQ4LDAuMDYzLDMuNjQ1LDEuMDE3LDQuNywyLjU0OCBjMC41NCwwLjc5OSwwLjk2MiwxLjczNiwwLjk5MSwyLjcxMWMtMC4zNDItMS4yOTUtMS4yMDItMi40NDYtMi4zNzUtMy4wOTVjLTEuMTM1LTAuNjM5LTIuNTI5LTAuODAyLTMuNzcyLTAuNDI1IGMtMS41NiwwLjQ0OC0yLjg0OSwxLjcyMy0zLjI5MywzLjI5M2MtMC4zNzcsMS4yNS0wLjIxNiwyLjYyOCwwLjM3NywzLjc3MmMtMC44MjUsMS40MjktMi4zMTUsMi40NDktMy45MzIsMi43NTYgYy0xLjI0NCwwLjI2MS0yLjU1MSwwLjA1OS0zLjcwOS0wLjQ2NGMxLjAzNiwwLjMwMiwyLjE2MSwwLjM1NSwzLjE5MS0wLjAxMWMxLjM4MS0wLjQ1NywyLjUyMi0xLjU2NywzLjAyNC0yLjkzNSBjMC41NTYtMS40OSwwLjM0NS0zLjI2MS0wLjU5MS00LjU0Yy0wLjctMS4wMDctMS44MDMtMS43MTctMy4wMDItMS45NjljLTAuMzgtMC4wNjgtMC43NjQtMC4wOTgtMS4xNDgtMC4xMzQgYy0wLjYxMS0xLjIzMS0wLjgzNC0yLjY2LTAuNTI4LTMuOTk2TDYuMTgyLDUuOTl6Ii8+PC9zdmc+"/>
 <rect x="282" y="668" width="1138" height="98" rx="8" fill="#ffffff" stroke="#dadce0" stroke-width="1" filter="url(#lift)"/>
 <svg x="296" y="684" width="26" height="26" viewBox="0 0 24 24"><path d="M3.5 6h17l-2 14.5h-13z" fill="#FAAE40"/><rect x="2.5" y="3.5" width="19" height="4" rx="1" fill="#F38020"/><path d="M9 11.5h6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>
 <text x="334" y="701" font-size="15" font-weight="700" fill="#202124">Session folder</text>
@@ -110,13 +116,14 @@
 <text x="992" y="926" font-size="13" fill="#5f6368">timestamp into</text>
 <text x="992" y="944" font-size="13" fill="#5f6368">transcript.md</text>
 <image x="1122" y="926" width="16" height="16" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMWExYTFhIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMjIuMjcgMTkuMzg1SDEuNzNBMS43MyAxLjczIDAgMDEwIDE3LjY1NVY2LjM0NWExLjczIDEuNzMgMCAwMTEuNzMtMS43M2gyMC41NEExLjczIDEuNzMgMCAwMTI0IDYuMzQ1djExLjMwOGExLjczIDEuNzMgMCAwMS0xLjczIDEuNzMxek01Ljc2OSAxNS45MjN2LTQuNWwyLjMwOCAyLjg4NSAyLjMwNy0yLjg4NXY0LjVoMi4zMDhWOC4wNzhoLTIuMzA4bC0yLjMwNyAyLjg4NS0yLjMwOC0yLjg4NUgzLjQ2djcuODQ3ek0yMS4yMzIgMTJoLTIuMzA5VjguMDc3aC0yLjMwN1YxMmgtMi4zMDhsMy40NjEgNC4wMzl6Ii8+PC9zdmc+"/>
-<rect x="1230" y="854" width="190" height="98" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.4" stroke-dasharray="6 4"/>
+<rect x="1230" y="854" width="190" height="116" rx="8" fill="#ffffff" stroke="#9aa0a6" stroke-width="1.4" stroke-dasharray="6 4"/>
 <svg x="1244" y="870" width="26" height="26" viewBox="0 0 24 24"><path d="M4 5l7 7-7 7" fill="none" stroke="#F38020" stroke-width="3" stroke-linejoin="round"/><path d="M12 5l7 7-7 7" fill="none" stroke="#FAAE40" stroke-width="3" stroke-linejoin="round"/></svg>
 <text x="1282" y="887" font-size="15" font-weight="700" fill="#202124">Local notes</text>
-<text x="1282" y="908" font-size="13" fill="#5f6368">optional, deferred;</text>
-<text x="1282" y="926" font-size="13" fill="#5f6368">local only</text>
-<rect x="1358.165" y="925" width="53.835" height="19" rx="9.5" fill="#f1f3f4"/>
-<text x="1385.0825" y="938.5" font-size="11.5" font-weight="600" fill="#5f6368" text-anchor="middle">planned</text>
+<text x="1282" y="908" font-size="13" fill="#5f6368">llama-server, run</text>
+<text x="1282" y="926" font-size="13" fill="#5f6368">locally; added</text>
+<text x="1282" y="944" font-size="13" fill="#5f6368">later</text>
+<rect x="1358.165" y="943" width="53.835" height="19" rx="9.5" fill="#f1f3f4"/>
+<text x="1385.0825" y="956.5" font-size="11.5" font-weight="600" fill="#5f6368" text-anchor="middle">planned</text>
 <rect x="1492" y="120" width="266" height="98" rx="8" fill="#ffffff" stroke="#dadce0" stroke-width="1" filter="url(#lift)"/>
 <svg x="1506" y="136" width="26" height="26" viewBox="0 0 24 24"><path d="M12 2.5l7.5 3v6c0 4.8-3.2 8.4-7.5 10-4.3-1.6-7.5-5.2-7.5-10v-6z" fill="#F38020"/><path d="M8.5 12l2.5 2.5 4.5-5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <text x="1544" y="153" font-size="15" font-weight="700" fill="#202124">No cloud calls</text>
@@ -179,25 +186,25 @@
 <path d="M1639,512 L1750,512" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M190,320 L282,320" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M110,367 L110,440 L282,440" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
-<path d="M110,440 L110,560 L282,560" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
+<path d="M110,440 L110,569 L282,569" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M1212,200 L1212,280" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M482,320 L516,320 L516,422 L550,422" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M482,440 L550,440" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
-<path d="M482,560 L516,560 L516,458 L550,458" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
+<path d="M482,569 L516,569 L516,458 L550,458" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M655,360 L655,400" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M760,440 L892,440" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M1092,440 L1192,440" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
-<path d="M992,400 L992,320 L1192,320" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
-<path d="M992,480 L992,560 L1192,560" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
-<path d="M1297,360 L1297,400" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
+<path d="M992,400 L992,329 L1192,329" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
+<path d="M992,480 L992,569 L1192,569" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
+<path d="M1297,378 L1297,400" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M655,480 L655,668" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
-<path d="M1297,600 L1297,668" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
+<path d="M1297,618 L1297,668" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M1402,440 L1430,440 L1430,717 L1420,717" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M397,766 L397,854" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M512,903 L600,903" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M850,903 L940,903" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
 <path d="M1045,854 L1045,766" fill="none" stroke="#80868b" stroke-width="1.6" marker-end="url(#ah)"/>
-<path d="M1150,903 L1230,903" fill="none" stroke="#80868b" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ah)"/>
+<path d="M1150,903 L1230,912" fill="none" stroke="#80868b" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ah)"/>
 <text x="1694.5" y="548" font-size="12.5" fill="#5f6368" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">data or request flow</text>
 <text x="225" y="321" font-size="12.5" fill="#5f6368" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">clicks</text>
 <text transform="translate(102 405) rotate(-90)" font-size="12.5" fill="#5f6368" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">snap key</text>

@@ -40,16 +40,16 @@ export default {
     // Scribe app.
     { id: "page", x: P.x, y: R[0], w: P.w, h: 80, icon: "browser", name: "Scribe page", lines: ["local page with", "Start, Snap, Stop"], tech: ["python"] },
     { id: "hotkey", x: P.x, y: R[1], w: P.w, h: 80, icon: "key", name: "Snap hotkey", lines: ["Ctrl+Alt+S default;", "global, Windows only"] },
-    { id: "cli", x: P.x, y: R[2], w: P.w, h: 80, icon: "code", name: "scribe record", lines: ["terminal keys: Enter,", "p pauses, q stops"] },
+    { id: "cli", x: P.x, y: R[2], w: P.w, h: 98, icon: "code", name: "scribe record", lines: ["terminal keys:", "Enter, p pauses,", "q stops"], tech: ["python"] },
     { id: "settings", x: Q.x, y: R[0], w: Q.w, h: 80, icon: "lock", name: "Settings", lines: ["settings.json; OBS", "password in keyring"] },
     { id: "rec", x: Q.x, y: R[1], w: Q.w, h: 80, icon: "service", name: "Recorder", lines: ["drives OBS: start,", "pause, stop, snap"], tech: ["python"] },
 
     // OBS Studio.
     { id: "web", x: CAP.x, y: 120, w: CAP.w, h: 80, icon: "browser", name: "Webinar window", lines: ["browser or Teams,", "slides and sound"] },
     { id: "ws", x: WS.x, y: R[1], w: WS.w, h: 80, icon: "plug", name: "WebSocket server", lines: ["local port 4455,", "password needed"], tech: ["obsstudio"] },
-    { id: "cap", x: CAP.x, y: R[0], w: CAP.w, h: 80, icon: "laptop", name: "Capture source", lines: ["whole screen, or one", "window; desktop audio"] },
+    { id: "cap", x: CAP.x, y: R[0], w: CAP.w, h: 98, icon: "laptop", name: "Capture source", lines: ["whole screen or one", "window, plus", "desktop audio"], tech: ["obsstudio"] },
     { id: "video", x: CAP.x, y: R[1], w: CAP.w, h: 80, icon: "feed", name: "Recording output", lines: ["video and audio as", "one .mkv file"], tech: ["obsstudio"] },
-    { id: "shot", x: CAP.x, y: R[2], w: CAP.w, h: 80, icon: "query", name: "Screenshot", lines: ["full-size PNG of the", "chosen source"] },
+    { id: "shot", x: CAP.x, y: R[2], w: CAP.w, h: 98, icon: "query", name: "Screenshot", lines: ["full-size PNG of", "the chosen", "source"], tech: ["obsstudio"] },
 
     // Where files land.
     {
@@ -70,7 +70,7 @@ export default {
     { id: "ffmpeg", x: 282, y: 854, w: 230, h: 98, icon: "code", name: "ffmpeg", lines: ["pulls 16 kHz mono", "audio out of the", "recording"], tech: ["ffmpeg"] },
     { id: "whisper", x: 600, y: 854, w: 250, h: 98, icon: "model", name: "whisper.cpp", lines: ["built with Vulkan, runs", "on the Radeon GPU;", "large-v3-turbo + VAD"], tech: ["vulkan"] },
     { id: "render", x: 940, y: 854, w: 210, h: 98, icon: "list", name: "Render", lines: ["places each slide by", "timestamp into", "transcript.md"], tech: ["markdown"] },
-    { id: "llm", x: 1230, y: 854, w: 190, h: 98, icon: "service", name: "Local notes", lines: ["optional, deferred;", "local only"], state: "planned", tagPos: "bottom" },
+    { id: "llm", x: 1230, y: 854, w: 190, h: 116, icon: "service", name: "Local notes", lines: ["llama-server, run", "locally; added", "later"], state: "planned", tagPos: "bottom" },
 
     // Outside the PC.
     { id: "nocloud", x: 1492, y: 120, w: 266, h: 98, icon: "shield", name: "No cloud calls", lines: ["no uploads, no API", "calls and no telemetry", "at run time"] },
@@ -106,7 +106,7 @@ export default {
     { points: (c) => [[c.ffmpeg.cx, c.session.b], [c.ffmpeg.cx, c.ffmpeg.t]], label: "recording.mp4", labelAt: [405, 800] },
     { points: (c) => [[c.ffmpeg.r, c.ffmpeg.cy], [c.whisper.l, c.whisper.cy]], label: "audio.wav", labelAt: [556, 898], labelAnchor: "middle" },
     { points: (c) => [[c.whisper.r, c.whisper.cy], [c.render.l, c.render.cy]], label: "segments", labelAt: [895, 898], labelAnchor: "middle" },
-    { points: (c) => [[c.render.cx, c.render.t], [c.render.cx, c.session.b]], label: "transcript.md", labelAt: [1053, 800] },
+    { points: (c) => [[c.render.cx, c.render.t], [c.render.cx, c.session.b]], label: "transcript.md", labelAt: [1053, 800], back: true }, // written back into the session folder
     { points: (c) => [[c.render.r, c.render.cy], [c.llm.l, c.llm.cy]], dashed: true, label: "transcript", labelAt: [1195, 898], labelAnchor: "middle" },
   ],
 

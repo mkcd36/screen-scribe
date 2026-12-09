@@ -11,7 +11,7 @@
 //   --forbid  a file of private names, one per line (never committed); any match fails the render
 //
 // Vendor a copy of this file (and page.mjs) into a consuming repo so its CI can run the drift test.
-export const ENGINE_VERSION = "1.2.0";
+export const ENGINE_VERSION = "1.3.0";
 
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -107,7 +107,7 @@ export function createDiagram({ logoDirs = [], theme = {} } = {}) {
   const T = { ...THEME, ...theme };
   const dirs = [...logoDirs, SHARED_LOGOS];
   const layers = { panel: [], group: [], card: [], edge: [], label: [] };
-  const problems = { tooWide: [], tooTall: [], overlaps: [], collisions: [], clockTimes: [], forbidden: [] };
+  const problems = { tooWide: [], tooTall: [], overlaps: [], collisions: [], clockTimes: [], forbidden: [], backwards: [] };
   const textBoxes = [];
   // Free text (labels, headings, group labels) must not overlap other free text or a card.
   const placeText = (text, x, y, size, anchor = "start", rotate = 0, bold = false) => {
@@ -272,6 +272,16 @@ export function createDiagram({ logoDirs = [], theme = {} } = {}) {
       pts = route(a, b, e);
     }
     line(pts, { head: e.head ?? true, dashed: e.dashed ?? false });
+    // Flow reads left to right, wrapping top to bottom like text. An arrow that ends left of where it
+    // starts in the same row (a drop of 40 pixels or more is a wrap to the next row), or one that
+    // runs straight up, is a read or return flow: it must be dashed or marked back: true. Up and to the
+    // right (a fan-out to the next column) still reads left to right.
+    const [sx, sy] = pts[0];
+    const [ex, ey] = pts[pts.length - 1];
+    const backward = (ex - sx < -20 && ey - sy < 40) || (Math.abs(ex - sx) <= 20 && ey - sy < -40);
+    if ((e.head ?? true) && backward && !e.dashed && !e.back) {
+      problems.backwards.push(`${e.from ?? "points"} -> ${e.to ?? "edge"}${e.label ? ` ("${e.label}")` : ""}`);
+    }
     if (e.label) {
       if (e.labelAt) label({ x: e.labelAt[0], y: e.labelAt[1], text: e.label, anchor: e.labelAnchor ?? "start", rotate: e.labelRotate ?? 0 });
       else autoLabel(pts, e.label, e.labelRotate);
@@ -358,7 +368,7 @@ const box = (x, y, w, h) => ({ l: x, r: x + w, t: y, b: y + h, cx: x + w / 2, cy
 //   { ariaLabel, width?, height?, logos?, theme?,
 //     panels: [{x,y,w,h,title,sub}], groups: [{x,y,w,h,label}], headings: [{x,y,text}],
 //     cards: [{id,x,y,w,h,icon,name,lines,tech,state,tag}],
-//     edges: [{from,to,label,dashed,head,x,y,labelAt,labelAnchor,labelRotate} | {points,...}],
+//     edges: [{from,to,label,dashed,back,head,x,y,labelAt,labelAnchor,labelRotate} | {points,...}],
 //     labels: [{x,y,text,anchor,rotate}], key: {x,y,w,groupLabel}, pipeline: {x,y,w,title,sub,steps},
 //     extra(d, boxes) }   // escape hatch for anything else, drawn last
 export function renderLayout(layout, { layoutDir = process.cwd(), logoDirs = [], forbid = [] } = {}) {
@@ -395,6 +405,7 @@ export function formatProblems(failed) {
     collisions: "a label, heading or group label overlaps other text or a card (move it)",
     clockTimes: "clock times (write a frequency: daily, weekly, every 5 minutes)",
     forbidden: "private names",
+    backwards: "arrow runs right to left or upward (reorder so the flow reads left to right, or mark a read or return flow dashed: true or back: true)",
   };
   return failed.map(([k, v]) => `${what[k]}:\n  ${v.join("\n  ")}`).join("\n");
 }
