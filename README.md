@@ -2,6 +2,12 @@
 
 Scribe records a screen or one window on a Windows PC through OBS Studio, lets you snap slides with one keystroke, and then turns the recording into a transcript and an LLM-ready Markdown file with the slides placed at the right timestamps. Everything runs locally: audio is transcribed by whisper.cpp on the GPU (Vulkan), and nothing is sent to a cloud service. This README takes a fresh Windows 10/11 PC from zero to a first recording. The target machine is a Ryzen 7 5800 with a Radeon RX 6600 XT 8 GB, which means Vulkan only (no CUDA, no ROCm).
 
+## Architecture
+
+![Architecture](docs/architecture.png)
+
+Scribe drives OBS on one Windows PC, saves a recording and slide screenshots into a session folder, and transcribes it with whisper.cpp on the GPU (Vulkan); nothing leaves the PC at run time. Re-render with `node docs/design/architecture/render.mjs docs/design/architecture/architecture.layout.mjs --out docs --name architecture`; add `--check` to verify that the SVG matches the layout.
+
 ## What you get
 
 Each recording becomes one session folder under `%USERPROFILE%\Videos\WebinarScribe\`:
