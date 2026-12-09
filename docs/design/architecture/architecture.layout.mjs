@@ -18,6 +18,7 @@ const LANE = 516; // vertical lane between the two scribe columns
 const RIGHT = 1430; // lane right of the OBS group
 
 export default {
+  logos: "./logos",
   ariaLabel:
     "Architecture of Scribe, which records a webinar on one Windows PC and turns it into a transcript without sending anything anywhere. The person watches a webinar window and uses the Scribe page, a snap hotkey or the scribe terminal command. The Scribe app drives OBS Studio over its local WebSocket server. OBS captures the whole screen or one window with desktop audio, records it to a video file, and saves a full-size PNG screenshot of the chosen source each time the person snaps a slide. Everything lands in one session folder with the recording, a bookmarks file, the slide images and the transcript files. After the recording stops, ffmpeg pulls 16 kHz mono audio out of the video, whisper.cpp transcribes it on the Radeon GPU through Vulkan, and a render step places each slide by timestamp into transcript.md. Optional local notes from a local language model are planned, not built. Outside the PC, the only thing is a one-time setup download of tools and models; no cloud calls and no telemetry at run time. A strip along the bottom shows the path from recording to transcript.",
 
@@ -37,17 +38,17 @@ export default {
     { id: "person", x: 30, y: 291, w: 160, h: 76, icon: "user", name: "Person", lines: ["on the PC"] },
 
     // Scribe app.
-    { id: "page", x: P.x, y: R[0], w: P.w, h: 80, icon: "browser", name: "Scribe page", lines: ["local page with", "Start, Snap, Stop"] },
+    { id: "page", x: P.x, y: R[0], w: P.w, h: 80, icon: "browser", name: "Scribe page", lines: ["local page with", "Start, Snap, Stop"], tech: ["python"] },
     { id: "hotkey", x: P.x, y: R[1], w: P.w, h: 80, icon: "key", name: "Snap hotkey", lines: ["Ctrl+Alt+S default;", "global, Windows only"] },
     { id: "cli", x: P.x, y: R[2], w: P.w, h: 80, icon: "code", name: "scribe record", lines: ["terminal keys: Enter,", "p pauses, q stops"] },
     { id: "settings", x: Q.x, y: R[0], w: Q.w, h: 80, icon: "lock", name: "Settings", lines: ["settings.json; OBS", "password in keyring"] },
-    { id: "rec", x: Q.x, y: R[1], w: Q.w, h: 80, icon: "service", name: "Recorder", lines: ["drives OBS: start,", "pause, stop, snap"] },
+    { id: "rec", x: Q.x, y: R[1], w: Q.w, h: 80, icon: "service", name: "Recorder", lines: ["drives OBS: start,", "pause, stop, snap"], tech: ["python"] },
 
     // OBS Studio.
     { id: "web", x: CAP.x, y: 120, w: CAP.w, h: 80, icon: "browser", name: "Webinar window", lines: ["browser or Teams,", "slides and sound"] },
-    { id: "ws", x: WS.x, y: R[1], w: WS.w, h: 80, icon: "plug", name: "WebSocket server", lines: ["local port 4455,", "password needed"] },
+    { id: "ws", x: WS.x, y: R[1], w: WS.w, h: 80, icon: "plug", name: "WebSocket server", lines: ["local port 4455,", "password needed"], tech: ["obsstudio"] },
     { id: "cap", x: CAP.x, y: R[0], w: CAP.w, h: 80, icon: "laptop", name: "Capture source", lines: ["whole screen, or one", "window; desktop audio"] },
-    { id: "video", x: CAP.x, y: R[1], w: CAP.w, h: 80, icon: "feed", name: "Recording output", lines: ["video and audio as", "one .mkv file"] },
+    { id: "video", x: CAP.x, y: R[1], w: CAP.w, h: 80, icon: "feed", name: "Recording output", lines: ["video and audio as", "one .mkv file"], tech: ["obsstudio"] },
     { id: "shot", x: CAP.x, y: R[2], w: CAP.w, h: 80, icon: "query", name: "Screenshot", lines: ["full-size PNG of the", "chosen source"] },
 
     // Where files land.
@@ -66,14 +67,14 @@ export default {
     },
 
     // Processing.
-    { id: "ffmpeg", x: 282, y: 854, w: 230, h: 98, icon: "code", name: "ffmpeg", lines: ["pulls 16 kHz mono", "audio out of the", "recording"] },
-    { id: "whisper", x: 600, y: 854, w: 250, h: 98, icon: "model", name: "whisper.cpp", lines: ["built with Vulkan, runs", "on the Radeon GPU;", "large-v3-turbo + VAD"] },
-    { id: "render", x: 940, y: 854, w: 210, h: 98, icon: "list", name: "Render", lines: ["places each slide by", "timestamp into", "transcript.md"] },
+    { id: "ffmpeg", x: 282, y: 854, w: 230, h: 98, icon: "code", name: "ffmpeg", lines: ["pulls 16 kHz mono", "audio out of the", "recording"], tech: ["ffmpeg"] },
+    { id: "whisper", x: 600, y: 854, w: 250, h: 98, icon: "model", name: "whisper.cpp", lines: ["built with Vulkan, runs", "on the Radeon GPU;", "large-v3-turbo + VAD"], tech: ["vulkan"] },
+    { id: "render", x: 940, y: 854, w: 210, h: 98, icon: "list", name: "Render", lines: ["places each slide by", "timestamp into", "transcript.md"], tech: ["markdown"] },
     { id: "llm", x: 1230, y: 854, w: 190, h: 98, icon: "service", name: "Local notes", lines: ["optional, deferred;", "local only"], state: "planned", tagPos: "bottom" },
 
     // Outside the PC.
     { id: "nocloud", x: 1492, y: 120, w: 266, h: 98, icon: "shield", name: "No cloud calls", lines: ["no uploads, no API", "calls and no telemetry", "at run time"] },
-    { id: "setup", x: 1492, y: 240, w: 266, h: 80, icon: "cloud", name: "One-time setup", lines: ["tools and models are", "downloaded once"] },
+    { id: "setup", x: 1492, y: 240, w: 266, h: 80, icon: "cloud", name: "One-time setup", lines: ["tools and models are", "downloaded once"], tech: ["uv"] },
   ],
 
   edges: [
