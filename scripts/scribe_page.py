@@ -38,8 +38,8 @@ SCREEN = "Screen"
 WINDOW = "Window Capture"
 METHOD_WGC = 2  # Modern (WGC): the window itself, even when another app covers it
 PRIORITY_CLASS = 0  # same window type, so Zoom's home window is not substituted
-ZOOM_POLL_S = 2.0
-ZOOM_GONE_POLLS = 8  # window must stay gone for 16s before the recording stops
+ZOOM_POLL_S = 1.0
+ZOOM_GONE_POLLS = 5  # window must stay gone for 5s before the recording stops
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
@@ -299,6 +299,16 @@ def is_zoom_meeting(window_id: str) -> bool:
     klass = window_id[title_at + 1 : class_at]
     exe = window_id[class_at + 1 :]
     return exe.lower() == "zoom.exe" and klass == "ConfMultiTabContentWndClass"
+
+
+def zoom_meeting_visible(windows: list[tuple[str, bool, bool, int, int]]) -> bool:
+    """True only for a Zoom meeting window that is on screen. Hidden leftovers do not count."""
+    for klass, visible, iconic, width, height in windows:
+        if klass != "ConfMultiTabContentWndClass":
+            continue
+        if visible and not iconic and width > 0 and height > 0:
+            return True
+    return False
 
 
 def window_misses(present: bool | None, misses: int) -> tuple[int, bool]:
@@ -637,18 +647,11 @@ class Engine:
                 return
 
     def _zoom_window_present(self) -> bool | None:
-        """True when the chosen Zoom window is open. None when the list cannot be trusted."""
-        client = self._client()
-        if client is None:
+        """True when a Zoom meeting window is visible. None when the list cannot be read."""
+        windows = _enumerate_zoom_windows()
+        if windows is None:
             return None
-        try:
-            ids = [item["id"] for item in windows_of(client)]
-        except Exception:
-            log(traceback.format_exc())
-            return None
-        if not ids:
-            return None
-        return self.window_id in ids
+        return zoom_meeting_visible(windows)
 
     def _unlisten(self) -> None:
         listener, self._listener = self._listener, None
@@ -803,6 +806,41 @@ class Engine:
 
 
 ENGINE = Engine()
+
+
+def _enumerate_zoom_windows() -> list[tuple[str, bool, bool, int, int]] | None:
+    """Visible and hidden Zoom windows. None when Windows cannot be asked."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    found: list[tuple[str, bool, bool, int, int]] = []
+
+    def callback(hwnd, _lparam):
+        cls = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(hwnd, cls, 256)
+        name = cls.value
+        if "Zoom" not in name and "Conf" not in name and "ZP" not in name:
+            return True
+        rect = wintypes.RECT()
+        user32.GetWindowRect(hwnd, ctypes.byref(rect))
+        found.append(
+            (
+                name,
+                bool(user32.IsWindowVisible(hwnd)),
+                bool(user32.IsIconic(hwnd)),
+                rect.right - rect.left,
+                rect.bottom - rect.top,
+            )
+        )
+        return True
+
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)(callback)
+    if not user32.EnumWindows(proc, 0):
+        return None
+    return found
 
 
 def _obs_running() -> bool:

@@ -6,6 +6,7 @@ import pytest
 from scripts.scribe_page import (
     PRIORITY_CLASS,
     ZOOM_GONE_POLLS,
+    ZOOM_POLL_S,
     Engine,
     apply_tool_line,
     fit_transform,
@@ -16,7 +17,19 @@ from scripts.scribe_page import (
     status_copy,
     window_misses,
     zoom_ended_copy,
+    zoom_meeting_visible,
 )
+
+
+def test_a_hidden_zoom_window_is_not_the_webinar():
+    hidden_leftover = ("ConfMultiTabContentWndClass", False, False, 1280, 720)
+    home = ("ZPPTMainFrmWndClassEx", True, True, 160, 28)
+    assert zoom_meeting_visible([hidden_leftover, home]) is False
+
+
+def test_a_visible_zoom_meeting_window_keeps_the_recording():
+    meeting = ("ConfMultiTabContentWndClass", True, False, 1280, 720)
+    assert zoom_meeting_visible([meeting]) is True
 
 
 def test_only_the_zoom_app_meeting_window_counts_as_a_webinar():
@@ -24,6 +37,10 @@ def test_only_the_zoom_app_meeting_window_counts_as_a_webinar():
     assert is_zoom_meeting("Weekly session:ConfMultiTabContentWndClass:Zoom.exe")
     assert not is_zoom_meeting("Zoom Workplace:ZPPTMainFrmWndClassEx:Zoom.exe")
     assert not is_zoom_meeting("Zoom Webinar:Chrome_WidgetWin_1:chrome.exe")
+
+
+def test_zoom_window_must_be_gone_for_5_seconds():
+    assert ZOOM_POLL_S * ZOOM_GONE_POLLS == 5
 
 
 def test_the_zoom_window_must_stay_gone_before_the_recording_stops():
